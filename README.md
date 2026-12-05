@@ -46,6 +46,8 @@ data/Lab_result.txt       input data (path set in appsettings.json)
 frontend/src/App.tsx      the page: fetches data, shows count, filter and table
 ```
 
+Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)
+
 ## API
 
 | Method | Path               | Description              |
