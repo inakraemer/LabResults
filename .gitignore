@@ -14,3 +14,8 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# SQLite database (created on startup)
+*.db
+*.db-shm
+*.db-wal

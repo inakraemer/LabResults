@@ -14,11 +14,11 @@ Who uses the system, and what it depends on.
 ```mermaid
 flowchart TB
     user["👤 <b>User</b><br/>[Person]<br/><br/>Wants to see lab results,<br/>e.g. for one patient"]
-    system["<b>Lab Results Viewer</b><br/>[Software System]<br/><br/>Imports lab results from a file<br/>and shows them in a web page"]
+    system["<b>Lab Results Viewer</b><br/>[Software System]<br/><br/>Imports lab results from a file into<br/>a database and shows them in a web page"]
     file["<b>Lab result file</b><br/>[External data]<br/><br/>Pipe-separated export from the lab<br/>(data/Lab_result.txt)"]
 
     user -->|"Views results and<br/>filters by PatientId"| system
-    system -->|"Reads"| file
+    system -->|"Imports"| file
 
     classDef person fill:#08427b,stroke:#052e56,color:#fff
     classDef system fill:#1168bd,stroke:#0b4884,color:#fff
@@ -39,7 +39,8 @@ flowchart TB
     subgraph boundary["Lab Results Viewer [Software System]"]
         spa["<b>Web page</b><br/>[Container: React + TypeScript]<br/><br/>Shows the results table, the row count<br/>and the PatientId filter"]
         vite["<b>Dev server</b><br/>[Container: Vite, port 5173]<br/><br/>Serves the web page and<br/>forwards /api/* to the API"]
-        api["<b>Lab Results API</b><br/>[Container: ASP.NET Core, .NET 10, port 5056]<br/><br/>Parses the file and returns<br/>the rows as JSON"]
+        api["<b>Lab Results API</b><br/>[Container: ASP.NET Core, .NET 10, port 5056]<br/><br/>Imports the file on startup and<br/>returns the rows as JSON"]
+        db[("<b>Database</b><br/>[Container: SQLite, labresults.db]<br/><br/>Stores the imported<br/>lab results")]
     end
 
     file["<b>Lab result file</b><br/>[External data: Lab_result.txt]"]
@@ -48,13 +49,14 @@ flowchart TB
     vite -->|"Delivers the page<br/>[HTTP]"| spa
     spa -->|"GET /api/lab-results<br/>[JSON over HTTP]"| vite
     vite -->|"Forwards the request<br/>[HTTP proxy]"| api
-    api -->|"Reads on every request<br/>[file I/O]"| file
+    api -->|"Reads and writes<br/>[EF Core]"| db
+    api -->|"Imports on startup if the<br/>database is empty [file I/O]"| file
 
     classDef person fill:#08427b,stroke:#052e56,color:#fff
     classDef container fill:#438dd5,stroke:#3c7fc0,color:#fff
     classDef external fill:#999,stroke:#6b6b6b,color:#fff
     class user person
-    class spa,vite,api container
+    class spa,vite,api,db container
     class file external
     style boundary fill:none,stroke:#1168bd,stroke-dasharray:5 5
 ```
@@ -70,25 +72,31 @@ flowchart TB
     spa["<b>Web page</b><br/>[Container: React]"]
 
     subgraph api["Lab Results API [Container: ASP.NET Core]"]
+        startup["<b>Startup import</b><br/>[Program.cs]<br/><br/>Creates the database; imports<br/>the file if the table is empty"]
         endpoint["<b>GET /api/lab-results</b><br/>[Minimal API endpoint, Program.cs]<br/><br/>Returns all lab results as JSON"]
         parser["<b>LabResultParser</b><br/>[Static class]<br/><br/>Skips the header, splits each line on |,<br/>skips lines without 16 fields"]
-        model["<b>LabResult</b><br/>[Record, LabResult.cs]<br/><br/>One row: 16 fields, all strings"]
-        config["<b>appsettings.json</b><br/>[Configuration]<br/><br/>Port and path to the data file"]
+        model["<b>LabResult</b><br/>[Record, LabResult.cs]<br/><br/>One row: Id + 16 fields, all strings"]
+        dbctx["<b>LabResultsDb</b><br/>[EF Core DbContext, LabResultsDb.cs]<br/><br/>The LabResults table"]
+        config["<b>appsettings.json</b><br/>[Configuration]<br/><br/>Port, connection string<br/>and path to the data file"]
     end
 
     file["<b>Lab result file</b><br/>[External data]"]
+    db[("<b>Database</b><br/>[Container: SQLite]")]
 
     spa -->|"GET /api/lab-results<br/>(via the Vite proxy)"| endpoint
-    endpoint -->|"Reads the file path from"| config
-    endpoint -->|"Calls ParseFile(path)"| parser
+    startup -->|"Reads settings from"| config
+    startup -->|"Calls ParseFile(path)"| parser
     parser -->|"Reads"| file
     parser -->|"Creates a list of"| model
+    startup -->|"Saves the rows with"| dbctx
+    endpoint -->|"Queries"| dbctx
+    dbctx -->|"SQL"| db
 
     classDef container fill:#438dd5,stroke:#3c7fc0,color:#fff
     classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
     classDef external fill:#999,stroke:#6b6b6b,color:#fff
-    class spa container
-    class endpoint,parser,model,config component
+    class spa,db container
+    class startup,endpoint,parser,model,dbctx,config component
     class file external
     style api fill:none,stroke:#438dd5,stroke-dasharray:5 5
 ```
@@ -123,9 +131,9 @@ flowchart TB
     style spa fill:none,stroke:#438dd5,stroke-dasharray:5 5
 ```
 
-## Dynamic view: loading the page
+## Dynamic view: startup and loading the page
 
-What happens, in order, when the user opens http://localhost:5173.
+What happens, in order, when the API starts and the user then opens http://localhost:5173.
 
 ```mermaid
 sequenceDiagram
@@ -133,16 +141,27 @@ sequenceDiagram
     participant Browser as Web page (React)
     participant Vite as Dev server (Vite :5173)
     participant API as Lab Results API (:5056)
+    participant DB as SQLite (labresults.db)
     participant File as Lab_result.txt
 
+    Note over API,File: On startup (dotnet run)
+    API->>DB: Create the database and table if missing
+    API->>DB: Any rows?
+    alt Database is empty (first run)
+        API->>File: Read all lines
+        File-->>API: Header + 10 lines
+        API->>API: Skip header, split on |, map to LabResult
+        API->>DB: Save 10 rows
+    end
+
+    Note over User,DB: When the page is opened
     User->>Browser: Opens http://localhost:5173
     Browser->>Vite: GET /
     Vite-->>Browser: HTML + JavaScript
     Browser->>Vite: GET /api/lab-results
     Vite->>API: Forwards GET /api/lab-results
-    API->>File: Read all lines
-    File-->>API: Header + 10 lines
-    API->>API: Skip header, split on |, map to LabResult
+    API->>DB: SELECT all rows, ordered by Id
+    DB-->>API: 10 rows
     API-->>Vite: 200 OK, JSON array (10 rows)
     Vite-->>Browser: JSON array
     Browser->>User: Table, "10 rows imported", patient dropdown

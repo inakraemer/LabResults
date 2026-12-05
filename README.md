@@ -1,7 +1,7 @@
 # Lab results
 
-Reads the pipe-separated lab results file (`data/Lab_result.txt`), serves the rows through
-a .NET Web API, and shows them in a React page with a row count and a PatientId filter.
+Imports the pipe-separated lab results file (`data/Lab_result.txt`) into a SQLite database, serves
+the rows through a .NET Web API, and shows them in a React page with a row count and a PatientId filter.
 
 ## Requirements
 
@@ -19,7 +19,13 @@ cd backend
 dotnet run
 ```
 
+On the first start this creates the database `backend/labresults.db` and imports the file into it.
+Nothing needs to be installed for the database: SQLite is a single file.
+
 Check that it works: http://localhost:5056/api/lab-results
+
+To re-import the file (e.g. after changing it), stop the backend, delete `backend/labresults.db`
+and start it again.
 
 **2. Frontend** (http://localhost:5173)
 
@@ -39,10 +45,11 @@ Open http://localhost:5173. The Vite dev server forwards `/api/*` requests to th
 
 ```
 backend/
-  Program.cs              starts the API, defines GET /api/lab-results
+  Program.cs              starts the API, imports the file on startup, defines GET /api/lab-results
   LabResultParser.cs      reads and splits the | separated file
-  LabResult.cs            one row of the file
-  appsettings.json        port (5056) and path to the data file
+  LabResult.cs            one row of the file / of the database table
+  LabResultsDb.cs         the database (EF Core DbContext)
+  appsettings.json        port (5056), database connection string and path to the data file
 data/
   Lab_result.txt          input data
 frontend/
@@ -57,14 +64,18 @@ Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)
 
 | Method | Path               | Description              |
 | ------ | ------------------ | ------------------------ |
-| GET    | `/api/lab-results` | All parsed lab results   |
+| GET    | `/api/lab-results` | All lab results in the database |
 
 ## Design notes
 
 - **All fields are kept as strings.** The file contains values that aren't numbers or dates, such as
   `Pending` (result) and `<10` (reference range). The task is only to display them, so nothing is converted.
 - **Parsing:** the header line is skipped, and so are lines without exactly 16 fields, so a broken line
-  can't crash the API. The file is small, so it's read again on every request.
+  can't crash the API.
+- **Database:** SQLite via Entity Framework Core, so it runs with plain `dotnet run` and nothing to
+  install. On startup the tables are created (`EnsureCreated`) and the file is imported only if the
+  table is empty, so restarting doesn't create duplicates. For a production system I'd use a server
+  database (e.g. SQL Server) and EF Core migrations instead.
 - **Filtering happens in the frontend.** The whole data set is small, and the dropdown is built from
   the patient IDs found in the data.
 - **The table shows 6 of the 16 columns** (patient, test, result with unit, reference range and

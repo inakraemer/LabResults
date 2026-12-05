@@ -1,6 +1,7 @@
 namespace LabResults.Api;
 
-// One line of Lab_result.txt. Same order as the header row in the file.
+// One line of Lab_result.txt (same order as the header row), and one row in the database.
+// Id is the primary key; SQLite fills it in when the row is saved.
 public record LabResult(
     string ClinicNo,
     string Barcode,
@@ -17,4 +18,7 @@ public record LabResult(
     string RefRangeLow,
     string RefRangeHigh,
     string Note,
-    string NonSpecRefs);
+    string NonSpecRefs)
+{
+    public int Id { get; set; }
+}
