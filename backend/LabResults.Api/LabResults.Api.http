@@ -1,6 +1,0 @@
-@LabResults.Api_HostAddress = http://localhost:5056
-
-GET {{LabResults.Api_HostAddress}}/api/lab-results
-Accept: application/json
-
-###

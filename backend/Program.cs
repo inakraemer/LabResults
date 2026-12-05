@@ -1,7 +1,6 @@
 using LabResults.Api;
 
-var builder = WebApplication.CreateBuilder(args);
-var app = builder.Build();
+var app = WebApplication.Create(args);
 
 // Path to the data file, relative to this project folder (set in appsettings.json).
 var filePath = Path.Combine(app.Environment.ContentRootPath, app.Configuration["LabResultsFile"]!);

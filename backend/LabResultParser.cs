@@ -1,5 +1,3 @@
-using LabResults.Api.Models;
-
 namespace LabResults.Api;
 
 public static class LabResultParser

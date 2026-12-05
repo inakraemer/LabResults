@@ -63,7 +63,7 @@ Because the browser only talks to the dev server, the API doesn't need CORS conf
 
 ## Level 3: Components
 
-### Lab Results API (`backend/LabResults.Api`)
+### Lab Results API (`backend`)
 
 ```mermaid
 flowchart TB
@@ -72,8 +72,8 @@ flowchart TB
     subgraph api["Lab Results API [Container: ASP.NET Core]"]
         endpoint["<b>GET /api/lab-results</b><br/>[Minimal API endpoint, Program.cs]<br/><br/>Returns all lab results as JSON"]
         parser["<b>LabResultParser</b><br/>[Static class]<br/><br/>Skips the header, splits each line on |,<br/>skips lines without 16 fields"]
-        model["<b>LabResult</b><br/>[Record, Models/LabResult.cs]<br/><br/>One row: 16 fields, all strings"]
-        config["<b>appsettings.json</b><br/>[Configuration]<br/><br/>LabResultsFile: path to the data file"]
+        model["<b>LabResult</b><br/>[Record, LabResult.cs]<br/><br/>One row: 16 fields, all strings"]
+        config["<b>appsettings.json</b><br/>[Configuration]<br/><br/>Port and path to the data file"]
     end
 
     file["<b>Lab result file</b><br/>[External data]"]

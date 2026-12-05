@@ -15,7 +15,7 @@ Start the backend and the frontend in two separate terminals.
 **1. Backend** (http://localhost:5056)
 
 ```sh
-cd backend/LabResults.Api
+cd backend
 dotnet run
 ```
 
@@ -38,12 +38,17 @@ Open http://localhost:5173. The Vite dev server forwards `/api/*` requests to th
 ## Project structure
 
 ```
-backend/LabResults.Api/
+backend/
   Program.cs              starts the API, defines GET /api/lab-results
   LabResultParser.cs      reads and splits the | separated file
-  Models/LabResult.cs     one row of the file
-data/Lab_result.txt       input data (path set in appsettings.json)
-frontend/src/App.tsx      the page: fetches data, shows count, filter and table
+  LabResult.cs            one row of the file
+  appsettings.json        port (5056) and path to the data file
+data/
+  Lab_result.txt          input data
+frontend/
+  vite.config.ts          forwards /api/* to the backend
+  src/App.tsx             the page: fetches data, shows count, filter and table
+  src/App.css             styles
 ```
 
 Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)

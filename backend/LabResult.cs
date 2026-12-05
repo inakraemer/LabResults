@@ -1,4 +1,4 @@
-namespace LabResults.Api.Models;
+namespace LabResults.Api;
 
 // One line of Lab_result.txt. Same order as the header row in the file.
 public record LabResult(
