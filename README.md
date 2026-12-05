@@ -54,4 +54,13 @@ frontend/src/App.tsx      the page: fetches data, shows count, filter and table
 
 ## Design notes
 
-<!-- TODO: assumptions and trade-offs, e.g. how malformed rows are handled, why Result is a string, etc. -->
+- **All fields are kept as strings.** The file contains values that aren't numbers or dates, such as
+  `Pending` (result) and `<10` (reference range). The task is only to display them, so nothing is converted.
+- **Parsing:** the header line is skipped, and so are lines without exactly 16 fields, so a broken line
+  can't crash the API. The file is small, so it's read again on every request.
+- **Filtering happens in the frontend.** The whole data set is small, and the dropdown is built from
+  the patient IDs found in the data.
+- **The table shows 6 of the 16 columns** (patient, test, result with unit, reference range and
+  collection time). Internal codes such as clinic number and barcode are left out to keep it readable.
+- **No CORS setup is needed.** In development, Vite forwards `/api/*` requests to the backend, so the
+  browser only talks to one address.
