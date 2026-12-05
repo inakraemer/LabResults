@@ -29,6 +29,7 @@ function formatRange(low: string, high: string) {
 
 function App() {
   const [results, setResults] = useState<LabResult[]>([])
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [patientId, setPatientId] = useState('') // '' = all patients
 
@@ -41,8 +42,10 @@ function App() {
       })
       .then(setResults)
       .catch((err) => setError(err.message))
+      .finally(() => setLoading(false)) // runs after success and after failure
   }, [])
 
+  if (loading) return <p>Loading lab results…</p>
   if (error) return <p>Could not load lab results: {error}</p>
 
   // Unique patient IDs for the dropdown, sorted as numbers (650, 651, ... 678).

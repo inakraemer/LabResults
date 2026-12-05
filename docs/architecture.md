@@ -100,7 +100,7 @@ flowchart TB
     user["👤 <b>User</b><br/>[Person]"]
 
     subgraph spa["Web page [Container: React + TypeScript]"]
-        app["<b>App</b><br/>[React component, App.tsx]<br/><br/>Fetches the data on load; keeps results,<br/>error and the selected patient in state"]
+        app["<b>App</b><br/>[React component, App.tsx]<br/><br/>Fetches the data on load; keeps results,<br/>loading, error and the selected<br/>patient in state"]
         filter["<b>Patient dropdown + row count</b><br/>[Part of App]<br/><br/>Options built from the unique PatientIds;<br/>'10 rows imported · showing 3 of 10'"]
         table["<b>Results table</b><br/>[Part of App]<br/><br/>6 columns; shows only the rows<br/>for the selected patient"]
         range["<b>formatRange</b><br/>[Function, App.tsx]<br/><br/>'0.40 – 4.0', '&lt;10' or empty"]
