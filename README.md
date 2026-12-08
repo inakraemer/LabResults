@@ -41,12 +41,21 @@ Open http://localhost:5173. The Vite dev server forwards `/api/*` requests to th
 > use `npm.cmd install` / `npm.cmd run dev`, or run
 > `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
 
+## Run the tests
+
+```sh
+cd tests/LabResults.Api.Tests
+dotnet test
+```
+
+The tests cover the parser: field mapping, header, broken lines, blank lines and the real data file.
+
 ## Project structure
 
 ```
 backend/
   Program.cs              starts the API, imports the file on startup, defines GET /api/lab-results
-  LabResultParser.cs      reads and splits the | separated file
+  LabResultParser.cs      splits the | separated lines; reports lines it can't parse
   LabResult.cs            one row of the file / of the database table
   LabResultsDb.cs         the database (EF Core DbContext)
   appsettings.json        port (5056), database connection string and path to the data file
@@ -56,6 +65,8 @@ frontend/
   vite.config.ts          forwards /api/* to the backend
   src/App.tsx             the page: fetches data, shows count, filter and table
   src/App.css             styles
+tests/LabResults.Api.Tests/
+  LabResultParserTests.cs unit tests for the parser (xUnit)
 ```
 
 Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)
@@ -70,8 +81,9 @@ Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)
 
 - **All fields are kept as strings.** The file contains values that aren't numbers or dates, such as
   `Pending` (result) and `<10` (reference range). The task is only to display them, so nothing is converted.
-- **Parsing:** the header line is skipped, and so are lines without exactly 16 fields, so a broken line
-  can't crash the API.
+- **Parsing:** the header line is skipped. Lines without exactly 16 fields are skipped too, so a broken
+  line can't crash the import, and their line numbers are logged as a warning on startup. Parsing is
+  separate from reading the file, so it can be unit tested with plain strings.
 - **Database:** SQLite via Entity Framework Core, so it runs with plain `dotnet run` and nothing to
   install. On startup the tables are created (`EnsureCreated`) and the file is imported only if the
   table is empty, so restarting doesn't create duplicates. For a production system I'd use a server

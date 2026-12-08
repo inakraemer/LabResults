@@ -72,9 +72,9 @@ flowchart TB
     spa["<b>Web page</b><br/>[Container: React]"]
 
     subgraph api["Lab Results API [Container: ASP.NET Core]"]
-        startup["<b>Startup import</b><br/>[Program.cs]<br/><br/>Creates the database; imports<br/>the file if the table is empty"]
+        startup["<b>Startup import</b><br/>[Program.cs]<br/><br/>Creates the database; imports the file<br/>if the table is empty; logs skipped lines"]
         endpoint["<b>GET /api/lab-results</b><br/>[Minimal API endpoint, Program.cs]<br/><br/>Returns all lab results as JSON"]
-        parser["<b>LabResultParser</b><br/>[Static class]<br/><br/>Skips the header, splits each line on |,<br/>skips lines without 16 fields"]
+        parser["<b>LabResultParser</b><br/>[Static class]<br/><br/>Skips the header, splits each line on |,<br/>reports lines without 16 fields"]
         model["<b>LabResult</b><br/>[Record, LabResult.cs]<br/><br/>One row: Id + 16 fields, all strings"]
         dbctx["<b>LabResultsDb</b><br/>[EF Core DbContext, LabResultsDb.cs]<br/><br/>The LabResults table"]
         config["<b>appsettings.json</b><br/>[Configuration]<br/><br/>Port, connection string<br/>and path to the data file"]
