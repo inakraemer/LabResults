@@ -50,7 +50,7 @@ function App() {
   // Increased after creating, editing or deleting a row; both effects below then fetch fresh data.
   const [reloadKey, setReloadKey] = useState(0)
   const reload = () => setReloadKey((key) => key + 1)
-  // The create/edit dialog: closed, open for a new row (row = null), or open for editing a row.
+  // The create/edit dialog: open or not, and the row being edited (null = a new row).
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editRow, setEditRow] = useState<LabResult | null>(null)
 
@@ -140,12 +140,7 @@ function App() {
           {patientId && !loading && ` · showing ${results.length} of ${summary.totalCount}`}
         </p>
 
-        <button
-          type="button"
-          className="icon-button create-button"
-          onClick={() => openDialog(null)}
-          data-tooltip="Create a lab result"
-        >
+        <button type="button" className="icon-button create-button" onClick={() => openDialog(null)}>
           <PlusIcon />
           Create
         </button>
@@ -220,7 +215,7 @@ function App() {
         </table>
       )}
 
-      <LabResultDialog open={dialogOpen} row={editRow} onClose={() => setDialogOpen(false)} onSaved={reload} />
+      {dialogOpen && <LabResultDialog row={editRow} onClose={() => setDialogOpen(false)} onSaved={reload} />}
     </main>
   )
 }

@@ -39,21 +39,6 @@ const fields: { name: keyof LabResultInput; label: string; type?: string; requir
   { name: 'collectionTime', label: 'Collected (time)', type: 'time', required: true },
 ]
 
-// The form values for an existing row (edit mode).
-function toForm(row: LabResult): LabResultInput {
-  return {
-    patientId: row.patientId,
-    patientName: row.patientName,
-    testName: row.testName,
-    result: row.result,
-    unit: row.unit,
-    refRangeLow: row.refRangeLow,
-    refRangeHigh: row.refRangeHigh,
-    collectionDate: row.collectionDate,
-    collectionTime: row.collectionTime,
-  }
-}
-
 // Validation errors from the API (ASP.NET ValidationProblem): field name -> messages.
 // The backend uses PascalCase names ("PatientId"), the form camelCase ("patientId").
 type FieldErrors = Partial<Record<keyof LabResultInput, string>>
@@ -68,40 +53,26 @@ function toFieldErrors(errors: Record<string, string[]>): FieldErrors {
 }
 
 type Props = {
-  open: boolean
   row: LabResult | null // null = create a new row, otherwise edit this row
   onClose: () => void // the dialog was closed (✕, Cancel, Esc or after saving)
   onSaved: () => void // a row was created or updated
 }
 
 // A modal dialog (the browser's <dialog> element) with the form for creating or editing a lab result.
-export function LabResultDialog({ open, row, onClose, onSaved }: Props) {
+// App only renders it while it's open, so every time it opens it starts with a fresh form.
+export function LabResultDialog({ row, onClose, onSaved }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const [form, setForm] = useState<LabResultInput>(emptyForm)
+  // Edit: start with the row's values. Its other fields (id, barcode, ...) are sent too; the API ignores them.
+  const [form, setForm] = useState<LabResultInput>(row ?? emptyForm)
   const [errors, setErrors] = useState<FieldErrors>({})
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
-  // Open/close the native dialog when `open` changes. showModal() adds the dark backdrop,
-  // keeps keyboard focus inside the dialog and closes it on Esc.
+  // showModal() adds the dark backdrop, keeps keyboard focus inside the dialog and closes it on Esc.
   useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    if (open && !dialog.open) {
-      setForm(row ? toForm(row) : emptyForm) // edit: start with the row's current values
-      dialog.showModal()
-      dialog.querySelector('input')?.focus() // start in the first field
-    } else if (!open && dialog.open) {
-      dialog.close()
-    }
-  }, [open, row])
-
-  // Clear errors, so the dialog starts fresh the next time it opens.
-  function handleClose() {
-    setErrors({})
-    setSaveError(null)
-    onClose()
-  }
+    dialogRef.current?.showModal()
+    dialogRef.current?.querySelector('input')?.focus() // start in the first field
+  }, [])
 
   // Create/Save stays disabled until every field marked * has a value. A date or time that is only
   // half typed counts as empty, because the browser gives the input an empty value until it's complete.
@@ -129,7 +100,7 @@ export function LabResultDialog({ open, row, onClose, onSaved }: Props) {
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
 
       onSaved()
-      handleClose()
+      onClose()
     } catch (err) {
       setSaveError(`Could not save: ${(err as Error).message}`)
     } finally {
@@ -139,12 +110,12 @@ export function LabResultDialog({ open, row, onClose, onSaved }: Props) {
 
   return (
     // onClose also fires when the user presses Esc.
-    <dialog ref={dialogRef} className="result-dialog" onClose={handleClose} aria-labelledby="result-dialog-title">
+    <dialog ref={dialogRef} className="result-dialog" onClose={onClose} aria-labelledby="result-dialog-title">
       {/* noValidate: no browser "Please fill out this field" bubbles; errors show under the fields instead. */}
       <form onSubmit={handleSubmit} noValidate>
         <div className="result-dialog-header">
           <h2 id="result-dialog-title">{row ? 'Edit lab result' : 'Create a lab result'}</h2>
-          <button type="button" className="icon-button" onClick={handleClose} aria-label="Close" data-tooltip="Close">
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Close" data-tooltip="Close">
             <CloseIcon />
           </button>
         </div>
@@ -170,7 +141,7 @@ export function LabResultDialog({ open, row, onClose, onSaved }: Props) {
 
         <div className="result-dialog-buttons">
           {missingRequired && <span className="form-hint">Fill in all fields marked *</span>}
-          <button type="button" onClick={handleClose}>
+          <button type="button" onClick={onClose}>
             Cancel
           </button>
           <button type="submit" className="primary-button" disabled={saving || missingRequired}>

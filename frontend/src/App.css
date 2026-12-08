@@ -84,13 +84,6 @@ th button {
   pointer-events: none;
 }
 
-/* The Create button sits at the right edge, so its tooltip lines up with the right side instead. */
-.create-button[data-tooltip]::after {
-  left: auto;
-  right: 0;
-  transform: none;
-}
-
 .delete-button:hover {
   color: #b00020;
 }
