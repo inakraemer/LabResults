@@ -38,8 +38,15 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-// GET /api/lab-results -> all lab results from the database as JSON
-app.MapGet("/api/lab-results", (LabResultsDb db) =>
-    db.LabResults.AsNoTracking().OrderBy(r => r.Id).ToListAsync());
+// GET /api/lab-results                -> all lab results
+// GET /api/lab-results?patientId=653  -> only that patient's results (filtered in the database)
+app.MapGet("/api/lab-results", (LabResultsDb db, string? patientId) =>
+    db.LabResults.AsNoTracking().ForPatient(patientId).OrderBy(r => r.Id).ToListAsync());
+
+// GET /api/lab-results/summary -> number of imported rows and the patient IDs (for the dropdown)
+app.MapGet("/api/lab-results/summary", async (LabResultsDb db) =>
+    new LabResultsSummary(
+        ImportedCount: await db.LabResults.CountAsync(),
+        PatientIds: await db.LabResults.PatientIds().ToListAsync()));
 
 app.Run();

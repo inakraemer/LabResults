@@ -48,14 +48,16 @@ cd tests/LabResults.Api.Tests
 dotnet test
 ```
 
-The tests cover the parser: field mapping, header, broken lines, blank lines and the real data file.
+The tests cover the parser (field mapping, header, broken lines, blank lines, the real data file) and
+the queries (filtering by patient, the patient ID list).
 
 ## Project structure
 
 ```
 backend/
-  Program.cs              starts the API, imports the file on startup, defines GET /api/lab-results
+  Program.cs              starts the API, imports the file on startup, defines the endpoints
   LabResultParser.cs      splits the | separated lines; reports lines it can't parse
+  LabResultQueries.cs     filter by patient, list of patient IDs (run as SQL in the database)
   LabResult.cs            one row of the file / of the database table
   LabResultsDb.cs         the database (EF Core DbContext)
   appsettings.json        port (5056), database connection string and path to the data file
@@ -63,19 +65,22 @@ data/
   Lab_result.txt          input data
 frontend/
   vite.config.ts          forwards /api/* to the backend
-  src/App.tsx             the page: fetches data, shows count, filter and table
+  src/App.tsx             the page: count, patient dropdown and table (fetched from the API)
   src/App.css             styles
 tests/LabResults.Api.Tests/
-  LabResultParserTests.cs unit tests for the parser (xUnit)
+  LabResultParserTests.cs  unit tests for the parser (xUnit)
+  LabResultQueriesTests.cs unit tests for the filter and the patient ID list
 ```
 
 Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)
 
 ## API
 
-| Method | Path               | Description              |
-| ------ | ------------------ | ------------------------ |
-| GET    | `/api/lab-results` | All lab results in the database |
+| Method | Path                                | Description                                         |
+| ------ | ----------------------------------- | --------------------------------------------------- |
+| GET    | `/api/lab-results`                  | All lab results                                     |
+| GET    | `/api/lab-results?patientId=653`    | Only the results for patient 653                    |
+| GET    | `/api/lab-results/summary`          | Number of imported rows and all patient IDs, e.g. `{ "importedCount": 10, "patientIds": ["650", ...] }` |
 
 ## Design notes
 
@@ -88,8 +93,10 @@ Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)
   install. On startup the tables are created (`EnsureCreated`) and the file is imported only if the
   table is empty, so restarting doesn't create duplicates. For a production system I'd use a server
   database (e.g. SQL Server) and EF Core migrations instead.
-- **Filtering happens in the frontend.** The whole data set is small, and the dropdown is built from
-  the patient IDs found in the data.
+- **Filtering happens in the backend, in the database.** The page only receives the rows it shows,
+  which keeps working when there are many more rows than in this file. Because of that, the row count
+  and the patient IDs for the dropdown come from a separate summary endpoint. Patient IDs are strings,
+  so they're sorted by length and then alphabetically to get numeric order ("650" before "1000").
 - **The table shows 6 of the 16 columns** (patient, test, result with unit, reference range and
   collection time). Internal codes such as clinic number and barcode are left out to keep it readable.
 - **No CORS setup is needed.** In development, Vite forwards `/api/*` requests to the backend, so the

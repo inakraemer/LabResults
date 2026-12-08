@@ -39,7 +39,7 @@ flowchart TB
     subgraph boundary["Lab Results Viewer [Software System]"]
         spa["<b>Web page</b><br/>[Container: React + TypeScript]<br/><br/>Shows the results table, the row count<br/>and the PatientId filter"]
         vite["<b>Dev server</b><br/>[Container: Vite, port 5173]<br/><br/>Serves the web page and<br/>forwards /api/* to the API"]
-        api["<b>Lab Results API</b><br/>[Container: ASP.NET Core, .NET 10, port 5056]<br/><br/>Imports the file on startup and<br/>returns the rows as JSON"]
+        api["<b>Lab Results API</b><br/>[Container: ASP.NET Core, .NET 10, port 5056]<br/><br/>Imports the file on startup; returns<br/>the rows (filtered by patient) as JSON"]
         db[("<b>Database</b><br/>[Container: SQLite, labresults.db]<br/><br/>Stores the imported<br/>lab results")]
     end
 
@@ -47,7 +47,7 @@ flowchart TB
 
     user -->|"Uses<br/>[browser]"| spa
     vite -->|"Delivers the page<br/>[HTTP]"| spa
-    spa -->|"GET /api/lab-results<br/>[JSON over HTTP]"| vite
+    spa -->|"GET /api/lab-results?patientId=…<br/>GET /api/lab-results/summary<br/>[JSON over HTTP]"| vite
     vite -->|"Forwards the request<br/>[HTTP proxy]"| api
     api -->|"Reads and writes<br/>[EF Core]"| db
     api -->|"Imports on startup if the<br/>database is empty [file I/O]"| file
@@ -73,7 +73,9 @@ flowchart TB
 
     subgraph api["Lab Results API [Container: ASP.NET Core]"]
         startup["<b>Startup import</b><br/>[Program.cs]<br/><br/>Creates the database; imports the file<br/>if the table is empty; logs skipped lines"]
-        endpoint["<b>GET /api/lab-results</b><br/>[Minimal API endpoint, Program.cs]<br/><br/>Returns all lab results as JSON"]
+        endpoint["<b>GET /api/lab-results</b><br/>[Minimal API endpoint, Program.cs]<br/><br/>All lab results, or one patient's<br/>with ?patientId=…"]
+        summary["<b>GET /api/lab-results/summary</b><br/>[Minimal API endpoint, Program.cs]<br/><br/>Row count and the<br/>patient IDs"]
+        queries["<b>LabResultQueries</b><br/>[Static class]<br/><br/>ForPatient(id) filter and<br/>sorted PatientIds()"]
         parser["<b>LabResultParser</b><br/>[Static class]<br/><br/>Skips the header, splits each line on |,<br/>reports lines without 16 fields"]
         model["<b>LabResult</b><br/>[Record, LabResult.cs]<br/><br/>One row: Id + 16 fields, all strings"]
         dbctx["<b>LabResultsDb</b><br/>[EF Core DbContext, LabResultsDb.cs]<br/><br/>The LabResults table"]
@@ -83,20 +85,23 @@ flowchart TB
     file["<b>Lab result file</b><br/>[External data]"]
     db[("<b>Database</b><br/>[Container: SQLite]")]
 
-    spa -->|"GET /api/lab-results<br/>(via the Vite proxy)"| endpoint
+    spa -->|"GET (via the Vite proxy)"| endpoint
+    spa -->|"GET (via the Vite proxy)"| summary
     startup -->|"Reads settings from"| config
     startup -->|"Calls ParseFile(path)"| parser
     parser -->|"Reads"| file
     parser -->|"Creates a list of"| model
     startup -->|"Saves the rows with"| dbctx
-    endpoint -->|"Queries"| dbctx
+    endpoint -->|"Builds the query with"| queries
+    summary -->|"Builds the query with"| queries
+    queries -->|"Queries"| dbctx
     dbctx -->|"SQL"| db
 
     classDef container fill:#438dd5,stroke:#3c7fc0,color:#fff
     classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
     classDef external fill:#999,stroke:#6b6b6b,color:#fff
     class spa,db container
-    class startup,endpoint,parser,model,dbctx,config component
+    class startup,endpoint,summary,queries,parser,model,dbctx,config component
     class file external
     style api fill:none,stroke:#438dd5,stroke-dasharray:5 5
 ```
@@ -108,9 +113,9 @@ flowchart TB
     user["👤 <b>User</b><br/>[Person]"]
 
     subgraph spa["Web page [Container: React + TypeScript]"]
-        app["<b>App</b><br/>[React component, App.tsx]<br/><br/>Fetches the data on load; keeps results,<br/>loading, error and the selected<br/>patient in state"]
-        filter["<b>Patient dropdown + row count</b><br/>[Part of App]<br/><br/>Options built from the unique PatientIds;<br/>'10 rows imported · showing 3 of 10'"]
-        table["<b>Results table</b><br/>[Part of App]<br/><br/>6 columns; shows only the rows<br/>for the selected patient"]
+        app["<b>App</b><br/>[React component, App.tsx]<br/><br/>Fetches the summary once and the rows<br/>whenever the selected patient changes"]
+        filter["<b>Patient dropdown + row count</b><br/>[Part of App]<br/><br/>Options and count from the summary;<br/>'10 rows imported · showing 3 of 10'"]
+        table["<b>Results table</b><br/>[Part of App]<br/><br/>6 columns; shows the rows<br/>the API returned"]
         range["<b>formatRange</b><br/>[Function, App.tsx]<br/><br/>'0.40 – 4.0', '&lt;10' or empty"]
     end
 
@@ -118,8 +123,8 @@ flowchart TB
 
     user -->|"Picks a patient"| filter
     filter -->|"Updates the selected patient"| app
-    app -->|"fetch('/api/lab-results')"| api
-    app -->|"Passes the filtered rows"| table
+    app -->|"GET /api/lab-results/summary<br/>GET /api/lab-results?patientId=…"| api
+    app -->|"Passes the rows"| table
     table -->|"Formats the reference range with"| range
 
     classDef person fill:#08427b,stroke:#052e56,color:#fff
@@ -158,15 +163,23 @@ sequenceDiagram
     User->>Browser: Opens http://localhost:5173
     Browser->>Vite: GET /
     Vite-->>Browser: HTML + JavaScript
+    Browser->>Vite: GET /api/lab-results/summary
+    Vite->>API: Forwards the request
+    API->>DB: COUNT rows, SELECT DISTINCT PatientId
+    API-->>Browser: { importedCount: 10, patientIds: [...] } (via Vite)
     Browser->>Vite: GET /api/lab-results
-    Vite->>API: Forwards GET /api/lab-results
+    Vite->>API: Forwards the request
     API->>DB: SELECT all rows, ordered by Id
-    DB-->>API: 10 rows
-    API-->>Vite: 200 OK, JSON array (10 rows)
-    Vite-->>Browser: JSON array
+    API-->>Browser: JSON array, 10 rows (via Vite)
     Browser->>User: Table, "10 rows imported", patient dropdown
+
+    Note over User,DB: When the user picks a patient
     User->>Browser: Selects patient 653
-    Browser->>User: 3 rows, "showing 3 of 10" (filtered in the browser, no new request)
+    Browser->>Vite: GET /api/lab-results?patientId=653
+    Vite->>API: Forwards the request
+    API->>DB: SELECT ... WHERE PatientId = @patientId
+    API-->>Browser: JSON array, 3 rows (via Vite)
+    Browser->>User: 3 rows, "showing 3 of 10"
 ```
 
 C4's fourth level (code) is left out. It would mostly repeat the source files, which are small enough
