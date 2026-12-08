@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
+import { CreateLabResultDialog } from './CreateLabResultDialog'
+import { PlusIcon, TrashIcon } from './Icons'
 import './App.css'
 
 // Same fields as LabResult.cs (the API sends them in camelCase).
 type LabResult = {
+  id: number
+  isImported: boolean
   clinicNo: string
   barcode: string
   patientId: string
@@ -23,7 +27,8 @@ type LabResult = {
 
 // Same fields as LabResultsSummary in LabResultQueries.cs.
 type Summary = {
-  importedCount: number
+  importedCount: number // rows from the file
+  totalCount: number // also rows added through the form
   patientIds: string[]
 }
 
@@ -63,17 +68,25 @@ function App() {
   const [sortDir, setSortDir] = useState<SortDir>('desc')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  // Increased after adding or deleting a row; both effects below then fetch fresh data.
+  const [reloadKey, setReloadKey] = useState(0)
+  const reload = () => setReloadKey((key) => key + 1)
+  const [createDialogOpen, setCreateDialogOpen] = useState(false)
 
-  // Once, when the page loads: the row count and the patient IDs for the dropdown.
+  // On page load and after every change: the row counts and the patient IDs for the dropdown.
   useEffect(() => {
     const controller = new AbortController()
     getJson<Summary>('/api/lab-results/summary', controller.signal)
-      .then(setSummary)
+      .then((newSummary) => {
+        setSummary(newSummary)
+        // If the selected patient's last row was deleted, go back to "All patients".
+        setPatientId((current) => (newSummary.patientIds.includes(current) ? current : ''))
+      })
       .catch((err) => {
         if (!controller.signal.aborted) setError(err.message)
       })
     return () => controller.abort()
-  }, [])
+  }, [reloadKey])
 
   // Every time the patient or the sorting changes: ask the backend for the matching rows.
   // The cleanup aborts the previous request, so a slow old answer can't overwrite a newer one.
@@ -92,7 +105,18 @@ function App() {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [patientId, sortBy, sortDir])
+  }, [patientId, sortBy, sortDir, reloadKey])
+
+  async function handleDelete(row: LabResult) {
+    if (!window.confirm(`Delete "${row.testName}" for ${row.patientName} (${row.patientId})?`)) return
+
+    const response = await fetch(`/api/lab-results/${row.id}`, { method: 'DELETE' })
+    // 404 means it was already deleted (e.g. in another tab); reloading shows the current state.
+    if (!response.ok && response.status !== 404) {
+      window.alert(`Could not delete: HTTP ${response.status}`)
+    }
+    reload()
+  }
 
   // Clicking a column sorts by it (ascending); clicking the same column again flips the direction.
   function handleSort(column: SortColumn) {
@@ -126,8 +150,19 @@ function App() {
 
         <p>
           {summary.importedCount} rows imported
-          {patientId && !loading && ` · showing ${results.length} of ${summary.importedCount}`}
+          {summary.totalCount !== summary.importedCount && ` · ${summary.totalCount} in total`}
+          {patientId && !loading && ` · showing ${results.length} of ${summary.totalCount}`}
         </p>
+
+        <button
+          type="button"
+          className="icon-button create-button"
+          onClick={() => setCreateDialogOpen(true)}
+          title="Create a lab result"
+        >
+          <PlusIcon />
+          Create
+        </button>
       </div>
 
       {/* "Loading…" only before the first rows arrive; after that the old table stays visible (dimmed). */}
@@ -155,11 +190,14 @@ function App() {
                   </th>
                 )
               })}
+              <th>
+                <span className="visually-hidden">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {results.map((r) => (
-              <tr key={`${r.barcode}-${r.testCode}`}>
+              <tr key={r.id}>
                 <td>{r.patientId}</td>
                 <td>{r.patientName}</td>
                 <td>{r.testName}</td>
@@ -170,11 +208,24 @@ function App() {
                 <td>
                   {r.collectionDate} {r.collectionTime}
                 </td>
+                <td>
+                  <button
+                    type="button"
+                    className="icon-button delete-button"
+                    onClick={() => handleDelete(r)}
+                    aria-label={`Delete ${r.testName} for ${r.patientName}`}
+                    title="Delete"
+                  >
+                    <TrashIcon />
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
+
+      <CreateLabResultDialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)} onCreated={reload} />
     </main>
   )
 }

@@ -2,8 +2,9 @@ using System.Linq.Expressions;
 
 namespace LabResults.Api;
 
-// Response for GET /api/lab-results/summary: the row count and the patient IDs for the dropdown.
-public record LabResultsSummary(int ImportedCount, IReadOnlyList<string> PatientIds);
+// Response for GET /api/lab-results/summary: row counts and the patient IDs for the dropdown.
+// ImportedCount = rows from the file (still in the database); TotalCount also includes rows added through the API.
+public record LabResultsSummary(int ImportedCount, int TotalCount, IReadOnlyList<string> PatientIds);
 
 // Query building blocks. They work on IQueryable, so EF Core turns them into SQL
 // and the filtering and sorting happen in the database. Tests can run them on an in-memory list.

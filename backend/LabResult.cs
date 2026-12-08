@@ -21,4 +21,7 @@ public record LabResult(
     string NonSpecRefs)
 {
     public int Id { get; set; }
+
+    // True for rows imported from the file, false for rows added through the API.
+    public bool IsImported { get; set; }
 }

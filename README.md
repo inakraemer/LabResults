@@ -48,8 +48,8 @@ cd tests/LabResults.Api.Tests
 dotnet test
 ```
 
-The tests cover the parser (field mapping, header, broken lines, blank lines, the real data file) and
-the queries (filtering by patient, sorting, the patient ID list).
+The tests cover the parser (field mapping, header, broken lines, blank lines, the real data file), the
+queries (filtering by patient, sorting, the patient ID list) and the validation of new rows.
 
 ## Project structure
 
@@ -59,17 +59,21 @@ backend/
   LabResultParser.cs      splits the | separated lines; reports lines it can't parse
   LabResultQueries.cs     filter by patient, sorting, list of patient IDs (run as SQL in the database)
   LabResult.cs            one row of the file / of the database table
+  NewLabResult.cs         request body for adding a row, with its validation
   LabResultsDb.cs         the database (EF Core DbContext)
   appsettings.json        port (5056), database connection string and path to the data file
 data/
   Lab_result.txt          input data
 frontend/
   vite.config.ts          forwards /api/* to the backend
-  src/App.tsx             the page: count, patient dropdown and sortable table (fetched from the API)
+  src/App.tsx             the page: count, patient dropdown, + button, sortable table with delete icons
+  src/CreateLabResultDialog.tsx dialog with the form for creating a lab result
+  src/Icons.tsx           trash, plus and close icons (inline SVG)
   src/App.css             styles
 tests/LabResults.Api.Tests/
   LabResultParserTests.cs  unit tests for the parser (xUnit)
   LabResultQueriesTests.cs unit tests for the filter, sorting and the patient ID list
+  NewLabResultTests.cs     unit tests for the validation of new rows
 ```
 
 Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)
@@ -81,7 +85,9 @@ Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)
 | GET    | `/api/lab-results`                  | All lab results                                     |
 | GET    | `/api/lab-results?patientId=653`    | Only the results for patient 653                    |
 | GET    | `/api/lab-results?sortBy=testName&sortDir=desc` | Sorted. `sortBy`: `patientId`, `patientName`, `testName` or `collected`; `sortDir`: `asc` (default) or `desc`. Other values return 400 Bad Request. Can be combined with `patientId`. |
-| GET    | `/api/lab-results/summary`          | Number of imported rows and all patient IDs, e.g. `{ "importedCount": 10, "patientIds": ["650", ...] }` |
+| GET    | `/api/lab-results/summary`          | Row counts and all patient IDs, e.g. `{ "importedCount": 10, "totalCount": 11, "patientIds": ["650", ...] }` |
+| POST   | `/api/lab-results`                  | Create a lab result (JSON body: `patientId`, `patientName`, `testName`, `result`, `collectionDate` as `yyyy-MM-dd`, `collectionTime` as `HH:mm`; optional `unit`, `refRangeLow`, `refRangeHigh`). 201 with the saved row, or 400 with an error per field. |
+| DELETE | `/api/lab-results/{id}`             | Delete a lab result. 204 if deleted, 404 if there is no row with that id. |
 
 ## Design notes
 
@@ -105,5 +111,16 @@ Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)
   test use case-insensitive comparison (`NOCASE`), and `Id` breaks ties so the order is always the same.
 - **The table shows 6 of the 16 columns** (patient, test, result with unit, reference range and
   collection time). Internal codes such as clinic number and barcode are left out to keep it readable.
+- **Creating and deleting rows.** A new row comes in as its own type (`NewLabResult`), so a caller can't
+  set `Id` or `IsImported`. It's validated on the server: required fields, digits-only patient ID, and
+  the same date/time formats as the file, so sorting keeps working. Fields that aren't in the form are
+  stored as empty strings, like empty fields in the file. The "+ Create" button opens the form in a dialog (the
+  browser's <dialog> element: backdrop, Esc to close, focus stays inside). The trash icon asks for
+  confirmation before deleting. Icon buttons have an aria-label and a tooltip, since an icon alone has no text.
+- **"Rows imported" stays correct after changes.** Each row has an `IsImported` flag, so the page shows
+  the rows imported from the file ("10 rows imported") and, once rows have been added, the total
+  ("· 11 in total"). Deleting an imported row lowers the imported count, since it's no longer there.
+  In a real clinical system, deleting results would need authentication, an audit log and probably a
+  soft delete (marking rows as deleted) instead of removing them.
 - **No CORS setup is needed.** In development, Vite forwards `/api/*` requests to the backend, so the
   browser only talks to one address.

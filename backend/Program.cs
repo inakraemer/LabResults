@@ -32,7 +32,7 @@ using (var scope = app.Services.CreateScope())
                 string.Join(", ", parsed.SkippedLineNumbers));
         }
 
-        db.LabResults.AddRange(parsed.Results);
+        db.LabResults.AddRange(parsed.Results.Select(r => r with { IsImported = true }));
         db.SaveChanges();
         app.Logger.LogInformation("Imported {Count} lab results from {File}", parsed.Results.Count, filePath);
     }
@@ -67,10 +67,33 @@ app.MapGet("/api/lab-results", async (LabResultsDb db, string? patientId, string
     return Results.Ok(results);
 });
 
-// GET /api/lab-results/summary -> number of imported rows and the patient IDs (for the dropdown)
+// GET /api/lab-results/summary -> row counts and the patient IDs (for the dropdown)
 app.MapGet("/api/lab-results/summary", async (LabResultsDb db) =>
     new LabResultsSummary(
-        ImportedCount: await db.LabResults.CountAsync(),
+        ImportedCount: await db.LabResults.CountAsync(r => r.IsImported),
+        TotalCount: await db.LabResults.CountAsync(),
         PatientIds: await db.LabResults.PatientIds().ToListAsync()));
+
+// POST /api/lab-results -> add a lab result; 201 with the saved row, or 400 with an error per field
+app.MapPost("/api/lab-results", async (LabResultsDb db, NewLabResult input) =>
+{
+    var errors = input.Validate();
+    if (errors.Count > 0)
+    {
+        return Results.ValidationProblem(errors);
+    }
+
+    var labResult = input.ToLabResult();
+    db.LabResults.Add(labResult);
+    await db.SaveChangesAsync();
+    return Results.Created($"/api/lab-results/{labResult.Id}", labResult);
+});
+
+// DELETE /api/lab-results/5 -> delete one lab result; 204 if deleted, 404 if there is no row with that id
+app.MapDelete("/api/lab-results/{id:int}", async (LabResultsDb db, int id) =>
+{
+    var deleted = await db.LabResults.Where(r => r.Id == id).ExecuteDeleteAsync();
+    return deleted > 0 ? Results.NoContent() : Results.NotFound();
+});
 
 app.Run();

@@ -74,7 +74,9 @@ flowchart TB
     subgraph api["Lab Results API [Container: ASP.NET Core]"]
         startup["<b>Startup import</b><br/>[Program.cs]<br/><br/>Creates the database; imports the file<br/>if the table is empty; logs skipped lines"]
         endpoint["<b>GET /api/lab-results</b><br/>[Minimal API endpoint, Program.cs]<br/><br/>All lab results; ?patientId=… filters,<br/>?sortBy=…&sortDir=… sorts"]
-        summary["<b>GET /api/lab-results/summary</b><br/>[Minimal API endpoint, Program.cs]<br/><br/>Row count and the<br/>patient IDs"]
+        summary["<b>GET /api/lab-results/summary</b><br/>[Minimal API endpoint, Program.cs]<br/><br/>Imported and total count,<br/>patient IDs"]
+        write["<b>POST /api/lab-results<br/>DELETE /api/lab-results/{id}</b><br/>[Minimal API endpoints, Program.cs]<br/><br/>Add a row (201 / 400),<br/>delete a row (204 / 404)"]
+        newmodel["<b>NewLabResult</b><br/>[Record, NewLabResult.cs]<br/><br/>Request body for a new row;<br/>Validate() per field"]
         queries["<b>LabResultQueries</b><br/>[Static class]<br/><br/>ForPatient(id), SortBy(column, dir)<br/>and sorted PatientIds()"]
         parser["<b>LabResultParser</b><br/>[Static class]<br/><br/>Skips the header, splits each line on |,<br/>reports lines without 16 fields"]
         model["<b>LabResult</b><br/>[Record, LabResult.cs]<br/><br/>One row: Id + 16 fields, all strings"]
@@ -87,6 +89,9 @@ flowchart TB
 
     spa -->|"GET (via the Vite proxy)"| endpoint
     spa -->|"GET (via the Vite proxy)"| summary
+    spa -->|"POST / DELETE (via the Vite proxy)"| write
+    write -->|"Validates the body with"| newmodel
+    write -->|"Adds / deletes rows with"| dbctx
     startup -->|"Reads settings from"| config
     startup -->|"Calls ParseFile(path)"| parser
     parser -->|"Reads"| file
@@ -101,7 +106,7 @@ flowchart TB
     classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
     classDef external fill:#999,stroke:#6b6b6b,color:#fff
     class spa,db container
-    class startup,endpoint,summary,queries,parser,model,dbctx,config component
+    class startup,endpoint,summary,write,newmodel,queries,parser,model,dbctx,config component
     class file external
     style api fill:none,stroke:#438dd5,stroke-dasharray:5 5
 ```
@@ -113,17 +118,21 @@ flowchart TB
     user["👤 <b>User</b><br/>[Person]"]
 
     subgraph spa["Web page [Container: React + TypeScript]"]
-        app["<b>App</b><br/>[React component, App.tsx]<br/><br/>Fetches the summary once and the rows<br/>whenever the selected patient changes"]
-        filter["<b>Patient dropdown + row count</b><br/>[Part of App]<br/><br/>Options and count from the summary;<br/>'10 rows imported · showing 3 of 10'"]
-        table["<b>Results table</b><br/>[Part of App]<br/><br/>6 columns; click a header to sort<br/>(the API sorts the rows)"]
+        app["<b>App</b><br/>[React component, App.tsx]<br/><br/>Fetches the summary and the rows; fetches<br/>again when the patient, the sorting or<br/>the data (add / delete) changes"]
+        filter["<b>Patient dropdown + row count</b><br/>[Part of App]<br/><br/>Options and counts from the summary;<br/>'10 rows imported · 11 in total'"]
+        table["<b>Results table</b><br/>[Part of App]<br/><br/>6 columns; click a header to sort;<br/>trash icon per row"]
         range["<b>formatRange</b><br/>[Function, App.tsx]<br/><br/>'0.40 – 4.0', '&lt;10' or empty"]
+        form["<b>CreateLabResultDialog</b><br/>[React component, CreateLabResultDialog.tsx]<br/><br/>Dialog (opened with '+ Create') with the form<br/>for a new row; API error per field"]
     end
 
     api["<b>Lab Results API</b><br/>[Container: ASP.NET Core]"]
 
     user -->|"Picks a patient"| filter
+    user -->|"Creates a lab result"| form
     filter -->|"Updates the selected patient"| app
-    app -->|"GET /api/lab-results/summary<br/>GET /api/lab-results?patientId=…&sortBy=…&sortDir=…"| api
+    app -->|"GET summary, GET rows,<br/>DELETE /api/lab-results/{id}"| api
+    form -->|"POST /api/lab-results"| api
+    form -->|"Tells App to reload"| app
     app -->|"Passes the rows"| table
     table -->|"Formats the reference range with"| range
 
@@ -132,7 +141,7 @@ flowchart TB
     classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
     class user person
     class api container
-    class app,filter,table,range component
+    class app,filter,table,range,form component
     style spa fill:none,stroke:#438dd5,stroke-dasharray:5 5
 ```
 
