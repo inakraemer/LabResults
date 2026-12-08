@@ -1,7 +1,8 @@
 # Lab results
 
 Imports the pipe-separated lab results file (`data/Lab_result.txt`) into a SQLite database, serves
-the rows through a .NET Web API, and shows them in a React page with a row count and a PatientId filter.
+the rows through a .NET Web API, and shows them in a React page with a row count and a PatientId filter. Rows can also be created, edited
+and deleted.
 
 ## Requirements
 
@@ -49,7 +50,7 @@ dotnet test
 ```
 
 The tests cover the parser (field mapping, header, broken lines, blank lines, the real data file), the
-queries (filtering by patient, sorting, the patient ID list) and the validation of new rows.
+queries (filtering by patient, sorting, the patient ID list) and the validation of created and edited rows.
 
 ## Project structure
 
@@ -57,8 +58,9 @@ queries (filtering by patient, sorting, the patient ID list) and the validation 
 backend/
   Program.cs              starts the API, imports the file on startup, defines the endpoints
   LabResultParser.cs      splits the | separated lines; reports lines it can't parse
-  LabResultQueries.cs     filter by patient, sorting, list of patient IDs (run as SQL in the database)
-  LabResult.cs            one row of the file / of the database table
+  LabResultQueries.cs     filter by patient, sorting, list of patient IDs (run as SQL in the database);
+                          also the LabResultsSummary record returned by /summary
+  LabResult.cs            one row of the file / of the database table (plus Id and IsImported)
   LabResultInput.cs       request body for creating and editing a row, with its validation
   LabResultsDb.cs         the database (EF Core DbContext)
   appsettings.json        port (5056), database connection string and path to the data file
@@ -70,6 +72,7 @@ frontend/
   src/LabResultDialog.tsx dialog with the form for creating or editing a lab result
   src/types.ts            the LabResult type (same fields as LabResult.cs)
   src/Icons.tsx           pen, trash, plus and close icons (inline SVG)
+  src/main.tsx            starts React
   src/App.css             styles
 tests/LabResults.Api.Tests/
   LabResultParserTests.cs  unit tests for the parser (xUnit)
@@ -83,7 +86,7 @@ Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)
 
 | Method | Path                                | Description                                         |
 | ------ | ----------------------------------- | --------------------------------------------------- |
-| GET    | `/api/lab-results`                  | All lab results                                     |
+| GET    | `/api/lab-results`                  | All lab results, in file order (by `Id`)            |
 | GET    | `/api/lab-results?patientId=653`    | Only the results for patient 653                    |
 | GET    | `/api/lab-results?sortBy=testName&sortDir=desc` | Sorted. `sortBy`: `patientId`, `patientName`, `testName` or `collected`; `sortDir`: `asc` (default) or `desc`. Other values return 400 Bad Request. Can be combined with `patientId`. |
 | GET    | `/api/lab-results/summary`          | Row counts and all patient IDs, e.g. `{ "importedCount": 10, "totalCount": 11, "patientIds": ["650", ...] }` |
