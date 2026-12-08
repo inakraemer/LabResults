@@ -124,7 +124,7 @@ function App() {
       <div className="toolbar">
         <label>
           Patient:{' '}
-          <select value={patientId} onChange={(e) => setPatientId(e.target.value)}>
+          <select className="patient-select" value={patientId} onChange={(e) => setPatientId(e.target.value)}>
             <option value="">All patients</option>
             {summary.patientIds.map((id) => (
               <option key={id} value={id}>
@@ -144,7 +144,7 @@ function App() {
           type="button"
           className="icon-button create-button"
           onClick={() => openDialog(null)}
-          title="Create a lab result"
+          data-tooltip="Create a lab result"
         >
           <PlusIcon />
           Create
@@ -200,7 +200,7 @@ function App() {
                     className="icon-button"
                     onClick={() => openDialog(r)}
                     aria-label={`Edit ${r.testName} for ${r.patientName}`}
-                    title="Edit"
+                    data-tooltip="Edit"
                   >
                     <PencilIcon />
                   </button>
@@ -209,7 +209,7 @@ function App() {
                     className="icon-button delete-button"
                     onClick={() => handleDelete(r)}
                     aria-label={`Delete ${r.testName} for ${r.patientName}`}
-                    title="Delete"
+                    data-tooltip="Delete"
                   >
                     <TrashIcon />
                   </button>

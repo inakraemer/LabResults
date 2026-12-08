@@ -122,7 +122,9 @@ Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)
   stored as empty strings, like empty fields in the file; when editing they are kept as they are. The
   "+ Create" button and the pen icon open the same form in a dialog (the
   browser's <dialog> element: backdrop, Esc to close, focus stays inside). The trash icon asks for
-  confirmation before deleting. Icon buttons have an aria-label and a tooltip, since an icon alone has no text.
+  confirmation before deleting. Create/Save stays disabled until all fields marked * are filled in; other
+  errors (e.g. letters in the patient ID) come from the server and show under the field. Icon buttons
+  have an aria-label and a tooltip that shows at once (CSS, instead of the slow `title` tooltip).
 - **"Rows imported" stays correct after changes.** Each row has an `IsImported` flag, so the page shows
   the rows imported from the file ("10 rows imported") and, once rows have been added, the total
   ("· 11 in total"). Deleting an imported row lowers the imported count, since it's no longer there.

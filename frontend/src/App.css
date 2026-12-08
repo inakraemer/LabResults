@@ -61,6 +61,36 @@ th button {
   background: #eee;
 }
 
+/* Tooltips that show at once on hover or keyboard focus. The browser's own (the title attribute)
+   waits about a second and can't be styled. Shown below the button, so the dialog doesn't cut it off. */
+[data-tooltip] {
+  position: relative;
+}
+
+[data-tooltip]:hover::after,
+[data-tooltip]:focus-visible::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  background: #333;
+  color: #fff;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The Create button sits at the right edge, so its tooltip lines up with the right side instead. */
+.create-button[data-tooltip]::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
 .delete-button:hover {
   color: #b00020;
 }
@@ -148,6 +178,20 @@ th button {
   color: #fff;
 }
 
+.primary-button:disabled {
+  border-color: #9bbfe4;
+  background: #9bbfe4;
+  cursor: not-allowed;
+}
+
+/* "Fill in all fields marked *", at the left of the button row while Create/Save is disabled. */
+.form-hint {
+  margin-right: auto;
+  align-self: center;
+  color: #555;
+  font-size: 0.9rem;
+}
+
 .field-error {
   color: #b00020;
   font-size: 0.85rem;
@@ -161,4 +205,63 @@ table.loading {
 /* The edit and delete icons at the end of each row. */
 .row-actions {
   white-space: nowrap;
+}
+
+/* The patient filter: a normal <select>, styled like the Create button. */
+.patient-select {
+  appearance: none;
+  min-width: 10rem;
+  padding: 0.35rem 2rem 0.35rem 0.75rem;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  /* The arrow on the right (a small inline SVG, since appearance: none removes the browser's own). */
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 0.65rem center;
+  font: inherit;
+  cursor: pointer;
+}
+
+.patient-select:hover {
+  border-color: #1168bd;
+}
+
+.patient-select:focus-visible {
+  outline: 2px solid #1168bd;
+  outline-offset: 1px;
+}
+
+/* Browsers that support it (Chrome and Edge 135+) also let the open list be styled.
+   Other browsers show their own list, so nothing breaks. */
+@supports (appearance: base-select) {
+  .patient-select,
+  .patient-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .patient-select::picker-icon {
+    display: none; /* the arrow is already drawn by the background above */
+  }
+
+  .patient-select::picker(select) {
+    margin-top: 4px;
+    padding: 0.25rem;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    box-shadow: 0 6px 16px rgb(0 0 0 / 0.12);
+  }
+
+  .patient-select option {
+    padding: 0.35rem 0.75rem;
+    border-radius: 4px;
+  }
+
+  .patient-select option:hover,
+  .patient-select option:focus-visible {
+    background: #e7f1fb;
+  }
+
+  .patient-select option:checked {
+    font-weight: 600;
+  }
 }

@@ -103,6 +103,10 @@ export function LabResultDialog({ open, row, onClose, onSaved }: Props) {
     onClose()
   }
 
+  // Create/Save stays disabled until every field marked * has a value. A date or time that is only
+  // half typed counts as empty, because the browser gives the input an empty value until it's complete.
+  const missingRequired = fields.some(({ name, required }) => required && form[name].trim() === '')
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault() // stop the browser from reloading the page
     setSaving(true)
@@ -136,10 +140,11 @@ export function LabResultDialog({ open, row, onClose, onSaved }: Props) {
   return (
     // onClose also fires when the user presses Esc.
     <dialog ref={dialogRef} className="result-dialog" onClose={handleClose} aria-labelledby="result-dialog-title">
-      <form onSubmit={handleSubmit}>
+      {/* noValidate: no browser "Please fill out this field" bubbles; errors show under the fields instead. */}
+      <form onSubmit={handleSubmit} noValidate>
         <div className="result-dialog-header">
           <h2 id="result-dialog-title">{row ? 'Edit lab result' : 'Create a lab result'}</h2>
-          <button type="button" className="icon-button" onClick={handleClose} aria-label="Close" title="Close">
+          <button type="button" className="icon-button" onClick={handleClose} aria-label="Close" data-tooltip="Close">
             <CloseIcon />
           </button>
         </div>
@@ -164,10 +169,11 @@ export function LabResultDialog({ open, row, onClose, onSaved }: Props) {
         {saveError && <p className="field-error">{saveError}</p>}
 
         <div className="result-dialog-buttons">
+          {missingRequired && <span className="form-hint">Fill in all fields marked *</span>}
           <button type="button" onClick={handleClose}>
             Cancel
           </button>
-          <button type="submit" className="primary-button" disabled={saving}>
+          <button type="submit" className="primary-button" disabled={saving || missingRequired}>
             {saving ? 'Saving…' : row ? 'Save' : 'Create'}
           </button>
         </div>
