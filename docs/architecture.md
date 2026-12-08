@@ -73,9 +73,9 @@ flowchart TB
 
     subgraph api["Lab Results API [Container: ASP.NET Core]"]
         startup["<b>Startup import</b><br/>[Program.cs]<br/><br/>Creates the database; imports the file<br/>if the table is empty; logs skipped lines"]
-        endpoint["<b>GET /api/lab-results</b><br/>[Minimal API endpoint, Program.cs]<br/><br/>All lab results, or one patient's<br/>with ?patientId=…"]
+        endpoint["<b>GET /api/lab-results</b><br/>[Minimal API endpoint, Program.cs]<br/><br/>All lab results; ?patientId=… filters,<br/>?sortBy=…&sortDir=… sorts"]
         summary["<b>GET /api/lab-results/summary</b><br/>[Minimal API endpoint, Program.cs]<br/><br/>Row count and the<br/>patient IDs"]
-        queries["<b>LabResultQueries</b><br/>[Static class]<br/><br/>ForPatient(id) filter and<br/>sorted PatientIds()"]
+        queries["<b>LabResultQueries</b><br/>[Static class]<br/><br/>ForPatient(id), SortBy(column, dir)<br/>and sorted PatientIds()"]
         parser["<b>LabResultParser</b><br/>[Static class]<br/><br/>Skips the header, splits each line on |,<br/>reports lines without 16 fields"]
         model["<b>LabResult</b><br/>[Record, LabResult.cs]<br/><br/>One row: Id + 16 fields, all strings"]
         dbctx["<b>LabResultsDb</b><br/>[EF Core DbContext, LabResultsDb.cs]<br/><br/>The LabResults table"]
@@ -115,7 +115,7 @@ flowchart TB
     subgraph spa["Web page [Container: React + TypeScript]"]
         app["<b>App</b><br/>[React component, App.tsx]<br/><br/>Fetches the summary once and the rows<br/>whenever the selected patient changes"]
         filter["<b>Patient dropdown + row count</b><br/>[Part of App]<br/><br/>Options and count from the summary;<br/>'10 rows imported · showing 3 of 10'"]
-        table["<b>Results table</b><br/>[Part of App]<br/><br/>6 columns; shows the rows<br/>the API returned"]
+        table["<b>Results table</b><br/>[Part of App]<br/><br/>6 columns; click a header to sort<br/>(the API sorts the rows)"]
         range["<b>formatRange</b><br/>[Function, App.tsx]<br/><br/>'0.40 – 4.0', '&lt;10' or empty"]
     end
 
@@ -123,7 +123,7 @@ flowchart TB
 
     user -->|"Picks a patient"| filter
     filter -->|"Updates the selected patient"| app
-    app -->|"GET /api/lab-results/summary<br/>GET /api/lab-results?patientId=…"| api
+    app -->|"GET /api/lab-results/summary<br/>GET /api/lab-results?patientId=…&sortBy=…&sortDir=…"| api
     app -->|"Passes the rows"| table
     table -->|"Formats the reference range with"| range
 

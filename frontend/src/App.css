@@ -34,3 +34,17 @@ td {
 th {
   background: #f5f5f5;
 }
+
+/* Sortable column headers: a button that looks like the header text. */
+th button {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* While new rows load, keep the old table visible but dimmed. */
+table.loading {
+  opacity: 0.5;
+}

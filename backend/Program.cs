@@ -38,10 +38,34 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-// GET /api/lab-results                -> all lab results
-// GET /api/lab-results?patientId=653  -> only that patient's results (filtered in the database)
-app.MapGet("/api/lab-results", (LabResultsDb db, string? patientId) =>
-    db.LabResults.AsNoTracking().ForPatient(patientId).OrderBy(r => r.Id).ToListAsync());
+// GET /api/lab-results                                -> all lab results, in file order
+// GET /api/lab-results?patientId=653                  -> only that patient's results
+// GET /api/lab-results?sortBy=testName&sortDir=desc   -> sorted (filtering and sorting happen in the database)
+app.MapGet("/api/lab-results", async (LabResultsDb db, string? patientId, string? sortBy, string? sortDir) =>
+{
+    if (!string.IsNullOrEmpty(sortBy) && !LabResultQueries.SortColumns.Contains(sortBy))
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["sortBy"] = [$"Must be one of: {string.Join(", ", LabResultQueries.SortColumns)}."],
+        });
+    }
+
+    if (!string.IsNullOrEmpty(sortDir) && sortDir is not ("asc" or "desc"))
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["sortDir"] = ["Must be 'asc' or 'desc'."],
+        });
+    }
+
+    var results = await db.LabResults
+        .AsNoTracking()
+        .ForPatient(patientId)
+        .SortBy(sortBy, descending: sortDir == "desc")
+        .ToListAsync();
+    return Results.Ok(results);
+});
 
 // GET /api/lab-results/summary -> number of imported rows and the patient IDs (for the dropdown)
 app.MapGet("/api/lab-results/summary", async (LabResultsDb db) =>

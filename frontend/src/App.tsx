@@ -27,6 +27,20 @@ type Summary = {
   patientIds: string[]
 }
 
+// The values the API accepts in ?sortBy= (LabResultQueries.SortColumns in the backend).
+type SortColumn = 'patientId' | 'patientName' | 'testName' | 'collected'
+type SortDir = 'asc' | 'desc'
+
+// Table columns. Result and reference range have no sortKey: they're text with mixed units.
+const columns: { label: string; sortKey?: SortColumn }[] = [
+  { label: 'Patient ID', sortKey: 'patientId' },
+  { label: 'Name', sortKey: 'patientName' },
+  { label: 'Test', sortKey: 'testName' },
+  { label: 'Result' },
+  { label: 'Reference range' },
+  { label: 'Collected', sortKey: 'collected' },
+]
+
 // Fetches JSON and turns an HTTP error status (e.g. 500) into an error.
 async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal })
@@ -44,6 +58,9 @@ function App() {
   const [summary, setSummary] = useState<Summary | null>(null)
   const [results, setResults] = useState<LabResult[]>([])
   const [patientId, setPatientId] = useState('') // '' = all patients
+  // Default: newest samples first.
+  const [sortBy, setSortBy] = useState<SortColumn>('collected')
+  const [sortDir, setSortDir] = useState<SortDir>('desc')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -58,14 +75,15 @@ function App() {
     return () => controller.abort()
   }, [])
 
-  // Every time the selected patient changes: ask the backend for that patient's rows.
+  // Every time the patient or the sorting changes: ask the backend for the matching rows.
   // The cleanup aborts the previous request, so a slow old answer can't overwrite a newer one.
   useEffect(() => {
     const controller = new AbortController()
-    const query = patientId ? `?patientId=${encodeURIComponent(patientId)}` : ''
+    const params = new URLSearchParams({ sortBy, sortDir })
+    if (patientId) params.set('patientId', patientId)
 
     setLoading(true)
-    getJson<LabResult[]>(`/api/lab-results${query}`, controller.signal)
+    getJson<LabResult[]>(`/api/lab-results?${params}`, controller.signal)
       .then(setResults)
       .catch((err) => {
         if (!controller.signal.aborted) setError(err.message)
@@ -74,7 +92,17 @@ function App() {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [patientId])
+  }, [patientId, sortBy, sortDir])
+
+  // Clicking a column sorts by it (ascending); clicking the same column again flips the direction.
+  function handleSort(column: SortColumn) {
+    if (column === sortBy) {
+      setSortDir(sortDir === 'asc' ? 'desc' : 'asc')
+    } else {
+      setSortBy(column)
+      setSortDir('asc')
+    }
+  }
 
   if (error) return <p>Could not load lab results: {error}</p>
   if (!summary) return <p>Loading lab results…</p>
@@ -102,18 +130,31 @@ function App() {
         </p>
       </div>
 
-      {loading ? (
+      {/* "Loading…" only before the first rows arrive; after that the old table stays visible (dimmed). */}
+      {loading && results.length === 0 ? (
         <p>Loading lab results…</p>
       ) : (
-        <table>
+        <table className={loading ? 'loading' : undefined}>
           <thead>
             <tr>
-              <th>Patient ID</th>
-              <th>Name</th>
-              <th>Test</th>
-              <th>Result</th>
-              <th>Reference range</th>
-              <th>Collected</th>
+              {columns.map(({ label, sortKey }) => {
+                const active = sortKey !== undefined && sortKey === sortBy
+                return (
+                  <th
+                    key={label}
+                    aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                  >
+                    {sortKey ? (
+                      <button type="button" onClick={() => handleSort(sortKey)}>
+                        {label}
+                        {active && (sortDir === 'asc' ? ' ▲' : ' ▼')}
+                      </button>
+                    ) : (
+                      label
+                    )}
+                  </th>
+                )
+              })}
             </tr>
           </thead>
           <tbody>
