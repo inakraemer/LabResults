@@ -2,9 +2,9 @@ using System.Globalization;
 
 namespace LabResults.Api;
 
-// Request body for POST /api/lab-results. A separate type from LabResult,
-// so callers can't set Id or IsImported themselves.
-public record NewLabResult(
+// Request body for POST /api/lab-results (create) and PUT /api/lab-results/{id} (edit).
+// A separate type from LabResult, so callers can't set Id or IsImported themselves.
+public record LabResultInput(
     string? PatientId,
     string? PatientName,
     string? TestName,

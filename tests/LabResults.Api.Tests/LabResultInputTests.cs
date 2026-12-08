@@ -1,8 +1,8 @@
 namespace LabResults.Api.Tests;
 
-public class NewLabResultTests
+public class LabResultInputTests
 {
-    private static readonly NewLabResult Valid = new(
+    private static readonly LabResultInput Valid = new(
         PatientId: "700",
         PatientName: "Test Person",
         TestName: "Glucose",
@@ -30,7 +30,7 @@ public class NewLabResultTests
     [Fact]
     public void Validate_AnEmptyInput_ReportsEveryRequiredField()
     {
-        var input = new NewLabResult(null, null, null, null, null, null, null, null, null);
+        var input = new LabResultInput(null, null, null, null, null, null, null, null, null);
 
         Assert.Equal(
             ["CollectionDate", "CollectionTime", "PatientId", "PatientName", "Result", "TestName"],

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CloseIcon } from './Icons'
+import type { LabResult } from './types'
 
-// The request body for POST /api/lab-results (NewLabResult in the backend).
-type NewLabResult = {
+// The request body for POST and PUT /api/lab-results (LabResultInput in the backend).
+type LabResultInput = {
   patientId: string
   patientName: string
   testName: string
@@ -14,7 +15,7 @@ type NewLabResult = {
   collectionTime: string
 }
 
-const emptyForm: NewLabResult = {
+const emptyForm: LabResultInput = {
   patientId: '',
   patientName: '',
   testName: '',
@@ -26,7 +27,7 @@ const emptyForm: NewLabResult = {
   collectionTime: '',
 }
 
-const fields: { name: keyof NewLabResult; label: string; type?: string; required?: boolean }[] = [
+const fields: { name: keyof LabResultInput; label: string; type?: string; required?: boolean }[] = [
   { name: 'patientId', label: 'Patient ID', required: true },
   { name: 'patientName', label: 'Name', required: true },
   { name: 'testName', label: 'Test', required: true },
@@ -38,14 +39,29 @@ const fields: { name: keyof NewLabResult; label: string; type?: string; required
   { name: 'collectionTime', label: 'Collected (time)', type: 'time', required: true },
 ]
 
+// The form values for an existing row (edit mode).
+function toForm(row: LabResult): LabResultInput {
+  return {
+    patientId: row.patientId,
+    patientName: row.patientName,
+    testName: row.testName,
+    result: row.result,
+    unit: row.unit,
+    refRangeLow: row.refRangeLow,
+    refRangeHigh: row.refRangeHigh,
+    collectionDate: row.collectionDate,
+    collectionTime: row.collectionTime,
+  }
+}
+
 // Validation errors from the API (ASP.NET ValidationProblem): field name -> messages.
 // The backend uses PascalCase names ("PatientId"), the form camelCase ("patientId").
-type FieldErrors = Partial<Record<keyof NewLabResult, string>>
+type FieldErrors = Partial<Record<keyof LabResultInput, string>>
 
 function toFieldErrors(errors: Record<string, string[]>): FieldErrors {
   const result: FieldErrors = {}
   for (const [field, messages] of Object.entries(errors)) {
-    const name = (field.charAt(0).toLowerCase() + field.slice(1)) as keyof NewLabResult
+    const name = (field.charAt(0).toLowerCase() + field.slice(1)) as keyof LabResultInput
     result[name] = messages.join(' ')
   }
   return result
@@ -53,14 +69,15 @@ function toFieldErrors(errors: Record<string, string[]>): FieldErrors {
 
 type Props = {
   open: boolean
+  row: LabResult | null // null = create a new row, otherwise edit this row
   onClose: () => void // the dialog was closed (✕, Cancel, Esc or after saving)
-  onCreated: () => void // a row was saved
+  onSaved: () => void // a row was created or updated
 }
 
-// A modal dialog (the browser's <dialog> element) with the form for a new lab result.
-export function CreateLabResultDialog({ open, onClose, onCreated }: Props) {
+// A modal dialog (the browser's <dialog> element) with the form for creating or editing a lab result.
+export function LabResultDialog({ open, row, onClose, onSaved }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const [form, setForm] = useState<NewLabResult>(emptyForm)
+  const [form, setForm] = useState<LabResultInput>(emptyForm)
   const [errors, setErrors] = useState<FieldErrors>({})
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -71,16 +88,16 @@ export function CreateLabResultDialog({ open, onClose, onCreated }: Props) {
     const dialog = dialogRef.current
     if (!dialog) return
     if (open && !dialog.open) {
+      setForm(row ? toForm(row) : emptyForm) // edit: start with the row's current values
       dialog.showModal()
       dialog.querySelector('input')?.focus() // start in the first field
     } else if (!open && dialog.open) {
       dialog.close()
     }
-  }, [open])
+  }, [open, row])
 
-  // Start with an empty form the next time the dialog opens.
+  // Clear errors, so the dialog starts fresh the next time it opens.
   function handleClose() {
-    setForm(emptyForm)
     setErrors({})
     setSaveError(null)
     onClose()
@@ -92,8 +109,9 @@ export function CreateLabResultDialog({ open, onClose, onCreated }: Props) {
     setSaveError(null)
 
     try {
-      const response = await fetch('/api/lab-results', {
-        method: 'POST',
+      // Create: POST /api/lab-results. Edit: PUT /api/lab-results/{id}.
+      const response = await fetch(row ? `/api/lab-results/${row.id}` : '/api/lab-results', {
+        method: row ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       })
@@ -103,9 +121,10 @@ export function CreateLabResultDialog({ open, onClose, onCreated }: Props) {
         setErrors(toFieldErrors(problem.errors ?? {}))
         return
       }
+      if (response.status === 404) throw new Error('this row no longer exists')
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
 
-      onCreated()
+      onSaved()
       handleClose()
     } catch (err) {
       setSaveError(`Could not save: ${(err as Error).message}`)
@@ -116,16 +135,16 @@ export function CreateLabResultDialog({ open, onClose, onCreated }: Props) {
 
   return (
     // onClose also fires when the user presses Esc.
-    <dialog ref={dialogRef} className="create-dialog" onClose={handleClose} aria-labelledby="create-dialog-title">
+    <dialog ref={dialogRef} className="result-dialog" onClose={handleClose} aria-labelledby="result-dialog-title">
       <form onSubmit={handleSubmit}>
-        <div className="create-dialog-header">
-          <h2 id="create-dialog-title">Create a lab result</h2>
+        <div className="result-dialog-header">
+          <h2 id="result-dialog-title">{row ? 'Edit lab result' : 'Create a lab result'}</h2>
           <button type="button" className="icon-button" onClick={handleClose} aria-label="Close" title="Close">
             <CloseIcon />
           </button>
         </div>
 
-        <div className="create-form-fields">
+        <div className="result-dialog-fields">
           {fields.map(({ name, label, type, required }) => (
             <label key={name}>
               {label}
@@ -144,12 +163,12 @@ export function CreateLabResultDialog({ open, onClose, onCreated }: Props) {
 
         {saveError && <p className="field-error">{saveError}</p>}
 
-        <div className="create-dialog-buttons">
+        <div className="result-dialog-buttons">
           <button type="button" onClick={handleClose}>
             Cancel
           </button>
           <button type="submit" className="primary-button" disabled={saving}>
-            {saving ? 'Creating…' : 'Create'}
+            {saving ? 'Saving…' : row ? 'Save' : 'Create'}
           </button>
         </div>
       </form>

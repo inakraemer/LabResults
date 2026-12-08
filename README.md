@@ -59,21 +59,22 @@ backend/
   LabResultParser.cs      splits the | separated lines; reports lines it can't parse
   LabResultQueries.cs     filter by patient, sorting, list of patient IDs (run as SQL in the database)
   LabResult.cs            one row of the file / of the database table
-  NewLabResult.cs         request body for adding a row, with its validation
+  LabResultInput.cs       request body for creating and editing a row, with its validation
   LabResultsDb.cs         the database (EF Core DbContext)
   appsettings.json        port (5056), database connection string and path to the data file
 data/
   Lab_result.txt          input data
 frontend/
   vite.config.ts          forwards /api/* to the backend
-  src/App.tsx             the page: count, patient dropdown, + button, sortable table with delete icons
-  src/CreateLabResultDialog.tsx dialog with the form for creating a lab result
-  src/Icons.tsx           trash, plus and close icons (inline SVG)
+  src/App.tsx             the page: count, patient dropdown, + Create button, sortable table with edit/delete icons
+  src/LabResultDialog.tsx dialog with the form for creating or editing a lab result
+  src/types.ts            the LabResult type (same fields as LabResult.cs)
+  src/Icons.tsx           pen, trash, plus and close icons (inline SVG)
   src/App.css             styles
 tests/LabResults.Api.Tests/
   LabResultParserTests.cs  unit tests for the parser (xUnit)
   LabResultQueriesTests.cs unit tests for the filter, sorting and the patient ID list
-  NewLabResultTests.cs     unit tests for the validation of new rows
+  LabResultInputTests.cs   unit tests for the validation of created/edited rows
 ```
 
 Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)
@@ -87,6 +88,7 @@ Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)
 | GET    | `/api/lab-results?sortBy=testName&sortDir=desc` | Sorted. `sortBy`: `patientId`, `patientName`, `testName` or `collected`; `sortDir`: `asc` (default) or `desc`. Other values return 400 Bad Request. Can be combined with `patientId`. |
 | GET    | `/api/lab-results/summary`          | Row counts and all patient IDs, e.g. `{ "importedCount": 10, "totalCount": 11, "patientIds": ["650", ...] }` |
 | POST   | `/api/lab-results`                  | Create a lab result (JSON body: `patientId`, `patientName`, `testName`, `result`, `collectionDate` as `yyyy-MM-dd`, `collectionTime` as `HH:mm`; optional `unit`, `refRangeLow`, `refRangeHigh`). 201 with the saved row, or 400 with an error per field. |
+| PUT    | `/api/lab-results/{id}`             | Edit a lab result (same JSON body and validation as POST). 200 with the updated row, 400 with an error per field, or 404 if there is no row with that id. |
 | DELETE | `/api/lab-results/{id}`             | Delete a lab result. 204 if deleted, 404 if there is no row with that id. |
 
 ## Design notes
@@ -111,10 +113,11 @@ Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)
   test use case-insensitive comparison (`NOCASE`), and `Id` breaks ties so the order is always the same.
 - **The table shows 6 of the 16 columns** (patient, test, result with unit, reference range and
   collection time). Internal codes such as clinic number and barcode are left out to keep it readable.
-- **Creating and deleting rows.** A new row comes in as its own type (`NewLabResult`), so a caller can't
+- **Creating, editing and deleting rows.** The form data comes in as its own type (`LabResultInput`), so a caller can't
   set `Id` or `IsImported`. It's validated on the server: required fields, digits-only patient ID, and
   the same date/time formats as the file, so sorting keeps working. Fields that aren't in the form are
-  stored as empty strings, like empty fields in the file. The "+ Create" button opens the form in a dialog (the
+  stored as empty strings, like empty fields in the file; when editing they are kept as they are. The
+  "+ Create" button and the pen icon open the same form in a dialog (the
   browser's <dialog> element: backdrop, Esc to close, focus stays inside). The trash icon asks for
   confirmation before deleting. Icon buttons have an aria-label and a tooltip, since an icon alone has no text.
 - **"Rows imported" stays correct after changes.** Each row has an `IsImported` flag, so the page shows

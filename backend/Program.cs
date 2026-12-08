@@ -75,7 +75,7 @@ app.MapGet("/api/lab-results/summary", async (LabResultsDb db) =>
         PatientIds: await db.LabResults.PatientIds().ToListAsync()));
 
 // POST /api/lab-results -> add a lab result; 201 with the saved row, or 400 with an error per field
-app.MapPost("/api/lab-results", async (LabResultsDb db, NewLabResult input) =>
+app.MapPost("/api/lab-results", async (LabResultsDb db, LabResultInput input) =>
 {
     var errors = input.Validate();
     if (errors.Count > 0)
@@ -87,6 +87,39 @@ app.MapPost("/api/lab-results", async (LabResultsDb db, NewLabResult input) =>
     db.LabResults.Add(labResult);
     await db.SaveChangesAsync();
     return Results.Created($"/api/lab-results/{labResult.Id}", labResult);
+});
+
+// PUT /api/lab-results/5 -> edit the fields in the form; 200 with the updated row, 400 with an error per field,
+// or 404 if there is no row with that id. Other fields (clinic, barcode, ...) and IsImported are kept as they are.
+app.MapPut("/api/lab-results/{id:int}", async (LabResultsDb db, int id, LabResultInput input) =>
+{
+    var errors = input.Validate();
+    if (errors.Count > 0)
+    {
+        return Results.ValidationProblem(errors);
+    }
+
+    // ToLabResult trims the input the same way as when creating a row.
+    var values = input.ToLabResult();
+    var updated = await db.LabResults
+        .Where(r => r.Id == id)
+        .ExecuteUpdateAsync(set => set
+            .SetProperty(r => r.PatientId, values.PatientId)
+            .SetProperty(r => r.PatientName, values.PatientName)
+            .SetProperty(r => r.TestName, values.TestName)
+            .SetProperty(r => r.Result, values.Result)
+            .SetProperty(r => r.Unit, values.Unit)
+            .SetProperty(r => r.RefRangeLow, values.RefRangeLow)
+            .SetProperty(r => r.RefRangeHigh, values.RefRangeHigh)
+            .SetProperty(r => r.CollectionDate, values.CollectionDate)
+            .SetProperty(r => r.CollectionTime, values.CollectionTime));
+
+    if (updated == 0)
+    {
+        return Results.NotFound();
+    }
+
+    return Results.Ok(await db.LabResults.AsNoTracking().SingleAsync(r => r.Id == id));
 });
 
 // DELETE /api/lab-results/5 -> delete one lab result; 204 if deleted, 404 if there is no row with that id

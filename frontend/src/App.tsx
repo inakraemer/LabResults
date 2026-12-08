@@ -1,29 +1,8 @@
 import { useEffect, useState } from 'react'
-import { CreateLabResultDialog } from './CreateLabResultDialog'
-import { PlusIcon, TrashIcon } from './Icons'
+import { LabResultDialog } from './LabResultDialog'
+import { PencilIcon, PlusIcon, TrashIcon } from './Icons'
+import type { LabResult } from './types'
 import './App.css'
-
-// Same fields as LabResult.cs (the API sends them in camelCase).
-type LabResult = {
-  id: number
-  isImported: boolean
-  clinicNo: string
-  barcode: string
-  patientId: string
-  patientName: string
-  dateOfBirth: string
-  gender: string
-  collectionDate: string
-  collectionTime: string
-  testCode: string
-  testName: string
-  result: string
-  unit: string
-  refRangeLow: string
-  refRangeHigh: string
-  note: string
-  nonSpecRefs: string
-}
 
 // Same fields as LabResultsSummary in LabResultQueries.cs.
 type Summary = {
@@ -68,10 +47,17 @@ function App() {
   const [sortDir, setSortDir] = useState<SortDir>('desc')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  // Increased after adding or deleting a row; both effects below then fetch fresh data.
+  // Increased after creating, editing or deleting a row; both effects below then fetch fresh data.
   const [reloadKey, setReloadKey] = useState(0)
   const reload = () => setReloadKey((key) => key + 1)
-  const [createDialogOpen, setCreateDialogOpen] = useState(false)
+  // The create/edit dialog: closed, open for a new row (row = null), or open for editing a row.
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editRow, setEditRow] = useState<LabResult | null>(null)
+
+  function openDialog(row: LabResult | null) {
+    setEditRow(row)
+    setDialogOpen(true)
+  }
 
   // On page load and after every change: the row counts and the patient IDs for the dropdown.
   useEffect(() => {
@@ -157,7 +143,7 @@ function App() {
         <button
           type="button"
           className="icon-button create-button"
-          onClick={() => setCreateDialogOpen(true)}
+          onClick={() => openDialog(null)}
           title="Create a lab result"
         >
           <PlusIcon />
@@ -208,7 +194,16 @@ function App() {
                 <td>
                   {r.collectionDate} {r.collectionTime}
                 </td>
-                <td>
+                <td className="row-actions">
+                  <button
+                    type="button"
+                    className="icon-button"
+                    onClick={() => openDialog(r)}
+                    aria-label={`Edit ${r.testName} for ${r.patientName}`}
+                    title="Edit"
+                  >
+                    <PencilIcon />
+                  </button>
                   <button
                     type="button"
                     className="icon-button delete-button"
@@ -225,7 +220,7 @@ function App() {
         </table>
       )}
 
-      <CreateLabResultDialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)} onCreated={reload} />
+      <LabResultDialog open={dialogOpen} row={editRow} onClose={() => setDialogOpen(false)} onSaved={reload} />
     </main>
   )
 }
