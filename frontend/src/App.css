@@ -32,8 +32,11 @@ td {
   white-space: nowrap; /* one line per row; the wrapper scrolls instead */
 }
 
-/* All 16 fields don't fit in a narrow window, so the table scrolls sideways. */
+/* All 16 fields don't fit in a narrow window, so the table scrolls sideways.
+   position: relative keeps absolutely positioned content (the hidden "Actions" header text) inside
+   the scroll area; otherwise it's placed relative to the page and makes the whole page scroll too. */
 .table-wrapper {
+  position: relative;
   overflow-x: auto;
 }
 

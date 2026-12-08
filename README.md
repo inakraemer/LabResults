@@ -1,8 +1,8 @@
 # Lab results
 
 Imports the pipe-separated lab results file (`data/Lab_result.txt`) into a SQLite database, serves
-the rows through a .NET Web API, and shows them in a React page with a row count and a PatientId filter. Rows can also be created, edited
-and deleted.
+the rows through a .NET Web API, and shows them in a React page with a row count and a PatientId
+filter. Rows can also be created, edited and deleted.
 
 ## Requirements
 
@@ -11,7 +11,18 @@ and deleted.
 
 ## Run locally
 
-Start the backend and the frontend in two separate terminals.
+**Quick start with make** (usually already installed on Mac and Linux):
+
+```sh
+make run
+```
+
+This installs the frontend packages and starts both the backend and the frontend; open
+http://localhost:5173. Ctrl+C stops both. `make help` lists the other commands (`test`, `reset-db`, ...).
+On Windows, make can be installed with `winget install ezwinports.make` and run from Git Bash, or
+use the steps below.
+
+**Without make:** start the backend and the frontend in two separate terminals.
 
 **1. Backend** (http://localhost:5056)
 
@@ -26,7 +37,7 @@ Nothing needs to be installed for the database: SQLite is a single file.
 Check that it works: http://localhost:5056/api/lab-results
 
 To re-import the file (e.g. after changing it), stop the backend, delete `backend/labresults.db`
-and start it again.
+(or run `make reset-db`) and start it again.
 
 **2. Frontend** (http://localhost:5173)
 
@@ -55,6 +66,7 @@ queries (filtering by patient, sorting, the patient ID list) and the validation 
 ## Project structure
 
 ```
+Makefile                  shortcuts: make run, make test, make reset-db
 backend/
   Program.cs              starts the API, imports the file on startup, defines the endpoints
   LabResultParser.cs      splits the | separated lines; reports lines it can't parse
@@ -117,15 +129,15 @@ Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)
 - **The table shows all 16 fields**, in the same order as the file. Result and unit share a column, as do
   the low and high reference range. The table scrolls sideways in a narrow window, and the long
   "non-specific refs" text wraps instead of making the table very wide.
-- **Creating, editing and deleting rows.** The form data comes in as its own type (`LabResultInput`), so a caller can't
-  set `Id` or `IsImported`. It's validated on the server: required fields, digits-only patient ID, and
-  the same date/time formats as the file, so sorting keeps working. The form has all 16 fields; optional
-  ones left empty are stored as empty strings, like empty fields in the file. The
-  "+ Create" button and the pen icon open the same form in a dialog (the
-  browser's <dialog> element: backdrop, Esc to close, focus stays inside). The trash icon asks for
-  confirmation before deleting. Create/Save stays disabled until all fields marked * are filled in; other
-  errors (e.g. letters in the patient ID) come from the server and show under the field. Icon buttons
-  have an aria-label and a tooltip that shows at once (CSS, instead of the slow `title` tooltip).
+- **Creating, editing and deleting rows.** The form data comes in as its own type (`LabResultInput`),
+  so a caller can't set `Id` or `IsImported`. It's validated on the server: required fields,
+  digits-only patient ID, and the same date/time formats as the file, so sorting keeps working. The
+  form has all 16 fields; optional ones left empty are stored as empty strings, like empty fields in
+  the file. The "+ Create" button and the pen icon open the same form in a dialog (the browser's
+  <dialog> element: backdrop, Esc to close, focus stays inside). The trash icon asks for confirmation
+  before deleting. Create/Save stays disabled until all fields marked * are filled in; other errors
+  (e.g. letters in the patient ID) come from the server and show under the field. Icon buttons have an
+  aria-label and a tooltip that shows at once (CSS, instead of the slow `title` tooltip).
 - **"Rows imported" stays correct after changes.** Each row has an `IsImported` flag, so the page shows
   the rows imported from the file ("10 rows imported") and, once rows have been added, the total
   ("· 11 in total"). Deleting an imported row lowers the imported count, since it's no longer there.
