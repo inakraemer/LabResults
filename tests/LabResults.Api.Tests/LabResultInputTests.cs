@@ -3,15 +3,25 @@ namespace LabResults.Api.Tests;
 public class LabResultInputTests
 {
     private static readonly LabResultInput Valid = new(
+        ClinicNo: "9003",
+        Barcode: "4010000999",
         PatientId: "700",
         PatientName: "Test Person",
+        DateOfBirth: "1980-05-01",
+        Gender: "F",
+        CollectionDate: "2014-11-09",
+        CollectionTime: "08:15",
+        TestCode: "B1000",
         TestName: "Glucose",
         Result: "5.4",
         Unit: "mmol/L",
         RefRangeLow: "4.0",
         RefRangeHigh: "6.0",
-        CollectionDate: "2014-11-09",
-        CollectionTime: "08:15");
+        Note: "",
+        NonSpecRefs: "");
+
+    private static readonly LabResultInput Empty =
+        new(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
     [Fact]
     public void Validate_AValidInput_HasNoErrors()
@@ -22,7 +32,19 @@ public class LabResultInputTests
     [Fact]
     public void Validate_OptionalFieldsCanBeEmpty()
     {
-        var input = Valid with { Unit = null, RefRangeLow = "", RefRangeHigh = null };
+        var input = Valid with
+        {
+            ClinicNo = null,
+            Barcode = "",
+            DateOfBirth = null,
+            Gender = "",
+            TestCode = null,
+            Unit = null,
+            RefRangeLow = "",
+            RefRangeHigh = null,
+            Note = null,
+            NonSpecRefs = "",
+        };
 
         Assert.Empty(input.Validate());
     }
@@ -30,11 +52,9 @@ public class LabResultInputTests
     [Fact]
     public void Validate_AnEmptyInput_ReportsEveryRequiredField()
     {
-        var input = new LabResultInput(null, null, null, null, null, null, null, null, null);
-
         Assert.Equal(
             ["CollectionDate", "CollectionTime", "PatientId", "PatientName", "Result", "TestName"],
-            input.Validate().Keys.Order());
+            Empty.Validate().Keys.Order());
     }
 
     [Theory]
@@ -58,6 +78,14 @@ public class LabResultInputTests
     }
 
     [Theory]
+    [InlineData("01/05/1980")]
+    [InlineData("1980-5-1")]
+    public void Validate_ADateOfBirthInAnotherFormat_IsAnError(string date)
+    {
+        Assert.Contains("DateOfBirth", (Valid with { DateOfBirth = date }).Validate().Keys);
+    }
+
+    [Theory]
     [InlineData("8am")]
     [InlineData("25:00")]
     [InlineData("08:15:00")]
@@ -74,6 +102,14 @@ public class LabResultInputTests
         Assert.Equal("700", result.PatientId);
         Assert.Equal("Glucose", result.TestName);
         Assert.False(result.IsImported);
-        Assert.Equal("", result.Barcode); // fields that aren't in the form are empty, like in the file
+    }
+
+    [Fact]
+    public void ToLabResult_FieldsThatWereNotSent_BecomeEmptyStrings()
+    {
+        var result = (Valid with { Barcode = null, Note = null }).ToLabResult();
+
+        Assert.Equal("", result.Barcode); // like empty fields in the file
+        Assert.Equal("", result.Note);
     }
 }

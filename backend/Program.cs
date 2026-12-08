@@ -89,8 +89,8 @@ app.MapPost("/api/lab-results", async (LabResultsDb db, LabResultInput input) =>
     return Results.Created($"/api/lab-results/{labResult.Id}", labResult);
 });
 
-// PUT /api/lab-results/5 -> edit the fields in the form; 200 with the updated row, 400 with an error per field,
-// or 404 if there is no row with that id. Other fields (clinic, barcode, ...) and IsImported are kept as they are.
+// PUT /api/lab-results/5 -> replace all 16 fields; 200 with the updated row, 400 with an error per field,
+// or 404 if there is no row with that id. IsImported is kept, so an edited imported row still counts as imported.
 app.MapPut("/api/lab-results/{id:int}", async (LabResultsDb db, int id, LabResultInput input) =>
 {
     var errors = input.Validate();
@@ -99,27 +99,17 @@ app.MapPut("/api/lab-results/{id:int}", async (LabResultsDb db, int id, LabResul
         return Results.ValidationProblem(errors);
     }
 
-    // ToLabResult trims the input the same way as when creating a row.
-    var values = input.ToLabResult();
-    var updated = await db.LabResults
-        .Where(r => r.Id == id)
-        .ExecuteUpdateAsync(set => set
-            .SetProperty(r => r.PatientId, values.PatientId)
-            .SetProperty(r => r.PatientName, values.PatientName)
-            .SetProperty(r => r.TestName, values.TestName)
-            .SetProperty(r => r.Result, values.Result)
-            .SetProperty(r => r.Unit, values.Unit)
-            .SetProperty(r => r.RefRangeLow, values.RefRangeLow)
-            .SetProperty(r => r.RefRangeHigh, values.RefRangeHigh)
-            .SetProperty(r => r.CollectionDate, values.CollectionDate)
-            .SetProperty(r => r.CollectionTime, values.CollectionTime));
-
-    if (updated == 0)
+    var existing = await db.LabResults.FindAsync(id);
+    if (existing is null)
     {
         return Results.NotFound();
     }
 
-    return Results.Ok(await db.LabResults.AsNoTracking().SingleAsync(r => r.Id == id));
+    // Copy the new values onto the row EF Core is tracking; SaveChanges then writes an UPDATE.
+    var updated = input.ToLabResult() with { Id = id, IsImported = existing.IsImported };
+    db.Entry(existing).CurrentValues.SetValues(updated);
+    await db.SaveChangesAsync();
+    return Results.Ok(updated);
 });
 
 // DELETE /api/lab-results/5 -> delete one lab result; 204 if deleted, 404 if there is no row with that id

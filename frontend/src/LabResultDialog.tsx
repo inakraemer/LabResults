@@ -2,42 +2,32 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CloseIcon } from './Icons'
 import type { LabResult } from './types'
 
-// The request body for POST and PUT /api/lab-results (LabResultInput in the backend).
-type LabResultInput = {
-  patientId: string
-  patientName: string
-  testName: string
-  result: string
-  unit: string
-  refRangeLow: string
-  refRangeHigh: string
-  collectionDate: string
-  collectionTime: string
-}
+// The request body for POST and PUT /api/lab-results (LabResultInput in the backend):
+// the 16 fields of a lab result, without id and isImported.
+type LabResultInput = Omit<LabResult, 'id' | 'isImported'>
 
-const emptyForm: LabResultInput = {
-  patientId: '',
-  patientName: '',
-  testName: '',
-  result: '',
-  unit: '',
-  refRangeLow: '',
-  refRangeHigh: '',
-  collectionDate: '',
-  collectionTime: '',
-}
-
+// The form fields, in the same order as the file. The 6 required ones are marked with *.
 const fields: { name: keyof LabResultInput; label: string; type?: string; required?: boolean }[] = [
+  { name: 'clinicNo', label: 'Clinic no.' },
+  { name: 'barcode', label: 'Barcode' },
   { name: 'patientId', label: 'Patient ID', required: true },
   { name: 'patientName', label: 'Name', required: true },
+  { name: 'dateOfBirth', label: 'Date of birth', type: 'date' },
+  { name: 'gender', label: 'Gender' },
+  { name: 'collectionDate', label: 'Collected (date)', type: 'date', required: true },
+  { name: 'collectionTime', label: 'Collected (time)', type: 'time', required: true },
+  { name: 'testCode', label: 'Test code' },
   { name: 'testName', label: 'Test', required: true },
   { name: 'result', label: 'Result', required: true },
   { name: 'unit', label: 'Unit' },
   { name: 'refRangeLow', label: 'Ref. low' },
   { name: 'refRangeHigh', label: 'Ref. high' },
-  { name: 'collectionDate', label: 'Collected (date)', type: 'date', required: true },
-  { name: 'collectionTime', label: 'Collected (time)', type: 'time', required: true },
+  { name: 'note', label: 'Note' },
+  { name: 'nonSpecRefs', label: 'Non-specific refs' },
 ]
+
+// Every field empty: { clinicNo: '', barcode: '', ... }.
+const emptyForm = Object.fromEntries(fields.map(({ name }) => [name, ''])) as LabResultInput
 
 // Validation errors from the API (ASP.NET ValidationProblem): field name -> messages.
 // The backend uses PascalCase names ("PatientId"), the form camelCase ("patientId").

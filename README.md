@@ -90,8 +90,8 @@ Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)
 | GET    | `/api/lab-results?patientId=653`    | Only the results for patient 653                    |
 | GET    | `/api/lab-results?sortBy=testName&sortDir=desc` | Sorted. `sortBy`: `patientId`, `patientName`, `testName` or `collected`; `sortDir`: `asc` (default) or `desc`. Other values return 400 Bad Request. Can be combined with `patientId`. |
 | GET    | `/api/lab-results/summary`          | Row counts and all patient IDs, e.g. `{ "importedCount": 10, "totalCount": 11, "patientIds": ["650", ...] }` |
-| POST   | `/api/lab-results`                  | Create a lab result (JSON body: `patientId`, `patientName`, `testName`, `result`, `collectionDate` as `yyyy-MM-dd`, `collectionTime` as `HH:mm`; optional `unit`, `refRangeLow`, `refRangeHigh`). 201 with the saved row, or 400 with an error per field. |
-| PUT    | `/api/lab-results/{id}`             | Edit a lab result (same JSON body and validation as POST). 200 with the updated row, 400 with an error per field, or 404 if there is no row with that id. |
+| POST   | `/api/lab-results`                  | Create a lab result (JSON body with the 16 fields in camelCase. Required: `patientId` (digits), `patientName`, `testName`, `result`, `collectionDate` (`yyyy-MM-dd`), `collectionTime` (`HH:mm`); the rest are optional, `dateOfBirth` as `yyyy-MM-dd` when given). 201 with the saved row, or 400 with an error per field. |
+| PUT    | `/api/lab-results/{id}`             | Edit a lab result: replaces all 16 fields (same JSON body and validation as POST) and keeps `IsImported`. 200 with the updated row, 400 with an error per field, or 404 if there is no row with that id. |
 | DELETE | `/api/lab-results/{id}`             | Delete a lab result. 204 if deleted, 404 if there is no row with that id. |
 
 ## Design notes
@@ -114,12 +114,13 @@ Architecture diagrams (C4 model): [docs/architecture.md](docs/architecture.md)
   Only patient ID, name, test and collection time can be sorted. Results and reference ranges are text
   with different units ("2.0 mIU/L", "Pending", "<10"), so sorting them wouldn't be meaningful. Name and
   test use case-insensitive comparison (`NOCASE`), and `Id` breaks ties so the order is always the same.
-- **The table shows 6 of the 16 columns** (patient, test, result with unit, reference range and
-  collection time). Internal codes such as clinic number and barcode are left out to keep it readable.
+- **The table shows all 16 fields**, in the same order as the file. Result and unit share a column, as do
+  the low and high reference range. The table scrolls sideways in a narrow window, and the long
+  "non-specific refs" text wraps instead of making the table very wide.
 - **Creating, editing and deleting rows.** The form data comes in as its own type (`LabResultInput`), so a caller can't
   set `Id` or `IsImported`. It's validated on the server: required fields, digits-only patient ID, and
-  the same date/time formats as the file, so sorting keeps working. Fields that aren't in the form are
-  stored as empty strings, like empty fields in the file; when editing they are kept as they are. The
+  the same date/time formats as the file, so sorting keeps working. The form has all 16 fields; optional
+  ones left empty are stored as empty strings, like empty fields in the file. The
   "+ Create" button and the pen icon open the same form in a dialog (the
   browser's <dialog> element: backdrop, Esc to close, focus stays inside). The trash icon asks for
   confirmation before deleting. Create/Save stays disabled until all fields marked * are filled in; other

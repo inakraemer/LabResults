@@ -15,14 +15,22 @@ type Summary = {
 type SortColumn = 'patientId' | 'patientName' | 'testName' | 'collected'
 type SortDir = 'asc' | 'desc'
 
-// Table columns. Result and reference range have no sortKey: they're text with mixed units.
+// Table columns: all 16 fields, in the same order as the file. Result + unit and the low–high
+// reference range share a column each. Only four columns can be sorted (LabResultQueries.SortColumns).
 const columns: { label: string; sortKey?: SortColumn }[] = [
+  { label: 'Clinic no.' },
+  { label: 'Barcode' },
   { label: 'Patient ID', sortKey: 'patientId' },
   { label: 'Name', sortKey: 'patientName' },
+  { label: 'Date of birth' },
+  { label: 'Gender' },
+  { label: 'Collected', sortKey: 'collected' },
+  { label: 'Test code' },
   { label: 'Test', sortKey: 'testName' },
   { label: 'Result' },
   { label: 'Reference range' },
-  { label: 'Collected', sortKey: 'collected' },
+  { label: 'Note' },
+  { label: 'Non-specific refs' },
 ]
 
 // Fetches JSON and turns an HTTP error status (e.g. 500) into an error.
@@ -150,69 +158,79 @@ function App() {
       {loading && results.length === 0 ? (
         <p>Loading lab results…</p>
       ) : (
-        <table className={loading ? 'loading' : undefined}>
-          <thead>
-            <tr>
-              {columns.map(({ label, sortKey }) => {
-                const active = sortKey !== undefined && sortKey === sortBy
-                return (
-                  <th
-                    key={label}
-                    aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
-                  >
-                    {sortKey ? (
-                      <button type="button" onClick={() => handleSort(sortKey)}>
-                        {label}
-                        {active && (sortDir === 'asc' ? ' ▲' : ' ▼')}
-                      </button>
-                    ) : (
-                      label
-                    )}
-                  </th>
-                )
-              })}
-              <th>
-                <span className="visually-hidden">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {results.map((r) => (
-              <tr key={r.id}>
-                <td>{r.patientId}</td>
-                <td>{r.patientName}</td>
-                <td>{r.testName}</td>
-                <td>
-                  {r.result} {r.unit}
-                </td>
-                <td>{formatRange(r.refRangeLow, r.refRangeHigh)}</td>
-                <td>
-                  {r.collectionDate} {r.collectionTime}
-                </td>
-                <td className="row-actions">
-                  <button
-                    type="button"
-                    className="icon-button"
-                    onClick={() => openDialog(r)}
-                    aria-label={`Edit ${r.testName} for ${r.patientName}`}
-                    data-tooltip="Edit"
-                  >
-                    <PencilIcon />
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-button delete-button"
-                    onClick={() => handleDelete(r)}
-                    aria-label={`Delete ${r.testName} for ${r.patientName}`}
-                    data-tooltip="Delete"
-                  >
-                    <TrashIcon />
-                  </button>
-                </td>
+        <div className="table-wrapper">
+          {/* Scrolls sideways when the table is wider than the window. */}
+          <table className={loading ? 'loading' : undefined}>
+            <thead>
+              <tr>
+                {columns.map(({ label, sortKey }) => {
+                  const active = sortKey !== undefined && sortKey === sortBy
+                  return (
+                    <th
+                      key={label}
+                      aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                    >
+                      {sortKey ? (
+                        <button type="button" onClick={() => handleSort(sortKey)}>
+                          {label}
+                          {active && (sortDir === 'asc' ? ' ▲' : ' ▼')}
+                        </button>
+                      ) : (
+                        label
+                      )}
+                    </th>
+                  )
+                })}
+                <th>
+                  <span className="visually-hidden">Actions</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {results.map((r) => (
+                <tr key={r.id}>
+                  <td>{r.clinicNo}</td>
+                  <td>{r.barcode}</td>
+                  <td>{r.patientId}</td>
+                  <td>{r.patientName}</td>
+                  <td>{r.dateOfBirth}</td>
+                  <td>{r.gender}</td>
+                  <td>
+                    {r.collectionDate} {r.collectionTime}
+                  </td>
+                  <td>{r.testCode}</td>
+                  <td>{r.testName}</td>
+                  <td>
+                    {r.result} {r.unit}
+                  </td>
+                  <td>{formatRange(r.refRangeLow, r.refRangeHigh)}</td>
+                  <td>{r.note}</td>
+                  <td className="long-text">{r.nonSpecRefs}</td>
+                  <td className="row-actions">
+                    <button
+                      type="button"
+                      className="icon-button"
+                      onClick={() => openDialog(r)}
+                      aria-label={`Edit ${r.testName} for ${r.patientName}`}
+                      data-tooltip="Edit"
+                    >
+                      <PencilIcon />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button delete-button"
+                      onClick={() => handleDelete(r)}
+                      aria-label={`Delete ${r.testName} for ${r.patientName}`}
+                      data-tooltip="Delete"
+                    >
+                      <TrashIcon />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {dialogOpen && <LabResultDialog row={editRow} onClose={() => setDialogOpen(false)} onSaved={reload} />}

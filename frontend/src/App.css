@@ -29,6 +29,18 @@ td {
   border-bottom: 1px solid #ddd;
   padding: 0.5rem;
   text-align: left;
+  white-space: nowrap; /* one line per row; the wrapper scrolls instead */
+}
+
+/* All 16 fields don't fit in a narrow window, so the table scrolls sideways. */
+.table-wrapper {
+  overflow-x: auto;
+}
+
+/* Non-specific refs can be a long text: let it wrap instead of making the table very wide. */
+td.long-text {
+  min-width: 16rem;
+  white-space: normal;
 }
 
 th {

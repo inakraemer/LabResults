@@ -3,17 +3,25 @@ using System.Globalization;
 namespace LabResults.Api;
 
 // Request body for POST /api/lab-results (create) and PUT /api/lab-results/{id} (edit).
-// A separate type from LabResult, so callers can't set Id or IsImported themselves.
+// The same 16 fields as LabResult, in the same order. A separate type, so callers can't set
+// Id or IsImported themselves, and so missing fields (null) can be reported instead of crashing.
 public record LabResultInput(
+    string? ClinicNo,
+    string? Barcode,
     string? PatientId,
     string? PatientName,
+    string? DateOfBirth,
+    string? Gender,
+    string? CollectionDate,
+    string? CollectionTime,
+    string? TestCode,
     string? TestName,
     string? Result,
     string? Unit,
     string? RefRangeLow,
     string? RefRangeHigh,
-    string? CollectionDate,
-    string? CollectionTime)
+    string? Note,
+    string? NonSpecRefs)
 {
     // Returns an error message per invalid field; empty if everything is valid.
     public Dictionary<string, string[]> Validate()
@@ -31,8 +39,7 @@ public record LabResultInput(
         }
 
         // Same formats as the file, so dates and times sort correctly as text.
-        if (Required(nameof(CollectionDate), CollectionDate) &&
-            !DateOnly.TryParseExact(CollectionDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+        if (Required(nameof(CollectionDate), CollectionDate) && !IsDate(CollectionDate))
         {
             errors[nameof(CollectionDate)] = ["Must be a date in the format yyyy-MM-dd."];
         }
@@ -41,6 +48,12 @@ public record LabResultInput(
             !TimeOnly.TryParseExact(CollectionTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
         {
             errors[nameof(CollectionTime)] = ["Must be a time in the format HH:mm."];
+        }
+
+        // Date of birth is optional, but when it's given it must be a date like the others.
+        if (!string.IsNullOrWhiteSpace(DateOfBirth) && !IsDate(DateOfBirth))
+        {
+            errors[nameof(DateOfBirth)] = ["Must be a date in the format yyyy-MM-dd."];
         }
 
         return errors;
@@ -55,26 +68,30 @@ public record LabResultInput(
             errors[field] = ["Is required."];
             return false;
         }
+
+        static bool IsDate(string? value) =>
+            DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
     }
 
-    // Fields that aren't in the form (clinic, barcode, test code, ...) are stored as empty strings,
-    // the same way empty fields in the file are.
+    // Trims every field; fields that weren't sent become empty strings, like empty fields in the file.
     public LabResult ToLabResult() =>
         new(
-            ClinicNo: "",
-            Barcode: "",
-            PatientId: PatientId!.Trim(),
-            PatientName: PatientName!.Trim(),
-            DateOfBirth: "",
-            Gender: "",
-            CollectionDate: CollectionDate!,
-            CollectionTime: CollectionTime!,
-            TestCode: "",
-            TestName: TestName!.Trim(),
-            Result: Result!.Trim(),
-            Unit: Unit?.Trim() ?? "",
-            RefRangeLow: RefRangeLow?.Trim() ?? "",
-            RefRangeHigh: RefRangeHigh?.Trim() ?? "",
-            Note: "",
-            NonSpecRefs: "");
+            ClinicNo: Clean(ClinicNo),
+            Barcode: Clean(Barcode),
+            PatientId: Clean(PatientId),
+            PatientName: Clean(PatientName),
+            DateOfBirth: Clean(DateOfBirth),
+            Gender: Clean(Gender),
+            CollectionDate: Clean(CollectionDate),
+            CollectionTime: Clean(CollectionTime),
+            TestCode: Clean(TestCode),
+            TestName: Clean(TestName),
+            Result: Clean(Result),
+            Unit: Clean(Unit),
+            RefRangeLow: Clean(RefRangeLow),
+            RefRangeHigh: Clean(RefRangeHigh),
+            Note: Clean(Note),
+            NonSpecRefs: Clean(NonSpecRefs));
+
+    private static string Clean(string? value) => value?.Trim() ?? "";
 }
